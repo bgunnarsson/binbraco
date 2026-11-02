@@ -1,4 +1,4 @@
-import { css, customElement, html, nothing, state } from "@umbraco-cms/backoffice/external/lit";
+import { css, customElement, html, nothing, state, svg } from "@umbraco-cms/backoffice/external/lit";
 import { firstValueFrom } from "@umbraco-cms/backoffice/external/rxjs";
 import { UMB_DOCUMENT_WORKSPACE_CONTEXT } from "@umbraco-cms/backoffice/document";
 import { createExtensionElement } from "@umbraco-cms/backoffice/extension-api";
@@ -70,6 +70,19 @@ const CHANGE_LABELS: Record<PageChange["kind"], string> = {
   moved: "Moved",
   removed: "Removed",
 };
+
+/** Draws the window with the side filled in while it is showing, so the icon itself is the state. */
+function sidePanelIcon(side: Side, shown: boolean) {
+  const edge = side === "tree" ? 6 : 10;
+
+  return svg`
+    <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+      ${shown ? svg`<rect x=${side === "tree" ? 2 : 10} y="3" width="4" height="10" fill="currentColor" stroke="none"></rect>` : nothing}
+      <rect x="1.5" y="2.5" width="13" height="11" rx="2"></rect>
+      <line x1=${edge} x2=${edge} y1="3" y2="13"></line>
+    </svg>
+  `;
+}
 
 @customElement("binbraco-visual-editor-workspace-view")
 export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElement {
@@ -606,7 +619,7 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
               <uui-icon name="icon-redo"></uui-icon>
             </uui-button>
           </div>
-          <div class="toolbar-group devices">
+          <div class="toolbar-group pill">
             ${DEVICES.map((device) => html`
               <uui-button
                 compact
@@ -619,38 +632,46 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
           </div>
           <div class="toolbar-group">
             <uui-button
-              look=${this._panel === "changes" ? "primary" : "secondary"}
+              look=${this._panel === "changes" ? "primary" : "default"}
               label="Changes"
               @click=${() => this.#togglePanel("changes")}>
               Changes${this._panel === "changes" ? ` (${this._changes.length})` : ""}
             </uui-button>
             <uui-button
-              look=${this._panel === "check" ? "primary" : "secondary"}
-              label="Page check"
+              look=${this._panel === "check" ? "primary" : "default"}
+              label="Page check, ${this._issues.length} issues"
               @click=${() => this.#togglePanel("check")}>
-              Page check (${this._issues.length})
+              Page check
+              ${this._issues.length > 0
+                ? html`<span class="count" ?data-error=${this._issues.some((issue) => issue.severity === "error")}>${this._issues.length}</span>`
+                : nothing}
             </uui-button>
-            <uui-button
-              compact
-              look=${this._treeHidden ? "primary" : "secondary"}
-              label=${this._treeHidden ? "Show the content tree" : "Hide the content tree"}
-              @click=${() => this.#setHidden("tree", !this._treeHidden)}>
-              <uui-icon name="icon-navigation-left"></uui-icon>
-            </uui-button>
-            <uui-button
-              compact
-              look=${this._formHidden ? "primary" : "secondary"}
-              label=${this._formHidden ? "Show the form" : "Hide the form"}
-              @click=${() => this.#setHidden("form", !this._formHidden)}>
-              <uui-icon name="icon-navigation-right"></uui-icon>
-            </uui-button>
-            <uui-button
-              compact
-              look=${focused ? "primary" : "secondary"}
-              label=${focused ? "Show the form and content tree" : "Hide the form and content tree"}
-              @click=${() => this.#toggleFocus()}>
-              <uui-icon name="icon-fullscreen"></uui-icon>
-            </uui-button>
+            <div class="toolbar-group pill">
+              <uui-button
+                compact
+                look="default"
+                title=${this._treeHidden ? "Show the content tree" : "Hide the content tree"}
+                label=${this._treeHidden ? "Show the content tree" : "Hide the content tree"}
+                @click=${() => this.#setHidden("tree", !this._treeHidden)}>
+                ${sidePanelIcon("tree", !this._treeHidden)}
+              </uui-button>
+              <uui-button
+                compact
+                look="default"
+                title=${this._formHidden ? "Show the form" : "Hide the form"}
+                label=${this._formHidden ? "Show the form" : "Hide the form"}
+                @click=${() => this.#setHidden("form", !this._formHidden)}>
+                ${sidePanelIcon("form", !this._formHidden)}
+              </uui-button>
+              <uui-button
+                compact
+                look=${focused ? "primary" : "default"}
+                title=${focused ? "Leave focus mode" : "Focus mode: hide both sides"}
+                label=${focused ? "Leave focus mode" : "Focus mode: hide both sides"}
+                @click=${() => this.#toggleFocus()}>
+                <uui-icon name="icon-fullscreen"></uui-icon>
+              </uui-button>
+            </div>
           </div>
         </div>
         ${this._richText
@@ -761,12 +782,34 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
       gap: var(--uui-size-space-1);
     }
 
-    .devices {
+    .pill {
       gap: 0;
       padding: 2px;
       background: var(--uui-color-border);
       border-radius: 999px;
       --uui-button-border-radius: 999px;
+    }
+
+    .toolbar-group {
+      align-items: center;
+    }
+
+    .count {
+      display: inline-block;
+      min-width: 1.5em;
+      margin-inline-start: var(--uui-size-space-1);
+      padding-inline: 0.4em;
+      color: var(--uui-color-warning-contrast);
+      font-size: 0.85em;
+      line-height: 1.5;
+      text-align: center;
+      background: var(--uui-color-warning);
+      border-radius: 999px;
+    }
+
+    .count[data-error] {
+      color: var(--uui-color-danger-contrast);
+      background: var(--uui-color-danger);
     }
 
     .rich-text-toolbar {
