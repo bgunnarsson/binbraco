@@ -5,8 +5,8 @@ namespace Binbraco.VisualEditor;
 
 /// <summary>
 /// Holds sessions in memory, one per user and document, so the preview URL stays the same across
-/// edits. The token is the only credential a preview request carries, because the frame has no
-/// backoffice authentication.
+/// edits. The frame has no backoffice authentication, so a preview request is identified by its
+/// token and the viewer cookie that was set when the session was created.
 /// </summary>
 public sealed class VisualEditorSessionStore(IMemoryCache cache)
 {
@@ -27,6 +27,8 @@ public sealed class VisualEditorSessionStore(IMemoryCache cache)
         cache.Set(token, session, Lifetime);
         return token;
     }
+
+    public static string CreateViewerPass() => Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
 
     public VisualEditorSession? Get(string token) => cache.Get<VisualEditorSession>(token);
 }

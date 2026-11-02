@@ -1,0 +1,134 @@
+// @vitest-environment happy-dom
+import { describe, expect, it, vi } from "vitest";
+import { blockField, duplicateBlock, findBlock, moveBlock, removeBlock, setBlockField, type BlockListValue } from "./block-values.js";
+import { EditHistory } from "./edit-history.js";
+import { comparePages } from "./page-changes.js";
+import { checkPage } from "./page-check.js";
+
+vi.mock("@umbraco-cms/backoffice/id", () => {
+  let id = 0;
+  return { UmbId: { new: () => `new-${++id}` } };
+});
+
+const page = (body: string, head = "<title>Home</title>") =>
+  new DOMParser().parseFromString(`<html><head>${head}</head><body>${body}</body></html>`, "text/html");
+
+const blocks = (): BlockListValue => ({
+  layout: { "Umbraco.BlockList": [{ contentKey: "a", settingsKey: "s" }, { contentKey: "b" }] },
+  contentData: [
+    { key: "a", values: [{ alias: "heading", value: "One" }] },
+    { key: "b", values: [{ alias: "heading", value: "Two" }] },
+  ],
+  settingsData: [{ key: "s", values: [] }],
+  expose: [{ contentKey: "a" }, { contentKey: "b" }],
+});
+
+const order = (value: BlockListValue) => value.layout["Umbraco.BlockList"]!.map((entry) => entry.contentKey);
+
+describe("block values", () => {
+  it("finds the property holding a block", () => {
+    const found = findBlock([{ alias: "title", value: "x" }, { alias: "blocks", value: blocks() }], "b");
+    expect(found).toMatchObject({ alias: "blocks", index: 1 });
+  });
+
+  it("moves within the list and stops at its ends", () => {
+    expect(order(moveBlock(blocks(), "b", -1))).toEqual(["b", "a"]);
+    expect(order(moveBlock(blocks(), "a", -1))).toEqual(["a", "b"]);
+  });
+
+  it("removes a block with its settings and exposure", () => {
+    const value = removeBlock(blocks(), "a");
+    expect(order(value)).toEqual(["b"]);
+    expect(value.contentData.map((data) => data.key)).toEqual(["b"]);
+    expect(value.settingsData).toEqual([]);
+    expect(value.expose).toEqual([{ contentKey: "b" }]);
+  });
+
+  it("duplicates under new keys and exposes the copy", () => {
+    const value = duplicateBlock(blocks(), "a");
+    const copy = value.layout["Umbraco.BlockList"]![1];
+    expect(copy.contentKey).not.toBe("a");
+    expect(copy.settingsKey).not.toBe("s");
+    expect(blockField(value, copy.contentKey, "heading")).toBe("One");
+    expect(value.expose).toContainEqual({ contentKey: copy.contentKey });
+    expect(value.settingsData).toHaveLength(2);
+  });
+
+  it("sets one field without touching the original", () => {
+    const original = blocks();
+    const value = setBlockField(original, "b", "heading", "Changed");
+    expect(blockField(value, "b", "heading")).toBe("Changed");
+    expect(blockField(original, "b", "heading")).toBe("Two");
+  });
+});
+
+describe("edit history", () => {
+  it("undoes and redoes, and a new edit drops the redo stack", () => {
+    const history = new EditHistory<Array<number>>();
+    history.record([1]);
+    history.record([2]);
+    history.record([2]);
+    history.record([3]);
+    expect(history.undo()).toEqual([2]);
+    expect(history.undo()).toEqual([1]);
+    expect(history.undo()).toBeUndefined();
+    expect(history.redo()).toEqual([2]);
+    history.record([4]);
+    expect(history.canRedo).toBe(false);
+  });
+});
+
+describe("page check", () => {
+  const messages = (body: string, head?: string) => checkPage(page(body, head)).map((issue) => issue.message);
+
+  it("passes a sound page", () => {
+    const head = '<title>Home</title><meta name="description" content="About us">';
+    expect(checkPage(page('<h1>Hi</h1><h2>There</h2><img alt="A house"><a href="/x">Our projects</a>', head))).toEqual([]);
+  });
+
+  it("flags headings, alt text and links", () => {
+    const found = messages('<h2>A</h2><h4>B</h4><div data-binbraco-field="image"><img alt=""></div><img><a href="#">Read more</a><a href="/y"></a>');
+    expect(found).toEqual(expect.arrayContaining([
+      "The page has no main heading (h1).",
+      '"B" skips from h2 to h4.',
+      "An image has no alt text.",
+      "An image editors choose has empty alt text, so screen readers skip it.",
+      '"Read more" does not say where the link goes.',
+      'The link "Read more" goes nowhere.',
+      "A link has no text.",
+      "The page has no meta description.",
+    ]));
+  });
+
+  it("treats empty alt outside a field as decorative", () => {
+    expect(messages('<h1>A</h1><img alt="">', '<title>x</title><meta name="description" content="y">')).toEqual([]);
+  });
+});
+
+describe("page changes", () => {
+  const block = (key: string, heading: string) =>
+    `<div data-binbraco-block="${key}"><h2 data-binbraco-field="heading">${heading}</h2></div>`;
+  const kinds = (draft: string, published: string) =>
+    comparePages(page(draft), page(published)).map(({ kind, label }) => `${kind}: ${label}`);
+
+  it("reports nothing for identical pages", () => {
+    expect(kinds(block("a", "One"), block("a", "One"))).toEqual([]);
+  });
+
+  it("names the changed field inside a block", () => {
+    const changes = comparePages(page(block("a", "New")), page(block("a", "Old")));
+    expect(changes).toHaveLength(1);
+    expect(changes[0].element?.localName).toBe("h2");
+  });
+
+  it("finds added, removed and moved blocks", () => {
+    expect(kinds(block("b", "Two") + block("a", "One") + block("c", "New"), block("a", "One") + block("b", "Two") + block("d", "Gone")))
+      .toEqual(["moved: Two", "moved: One", "added: New", "removed: Gone"]);
+  });
+
+  it("compares fields outside blocks and the page title", () => {
+    const draft = page('<p data-binbraco-field="intro">New</p>', "<title>New</title>");
+    const published = page('<p data-binbraco-field="intro">Old</p>', "<title>Old</title>");
+    expect(comparePages(draft, published).map((change) => change.label)).toEqual(["Page title: New", "New"]);
+  });
+});

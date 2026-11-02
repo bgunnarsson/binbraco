@@ -1,3 +1,5 @@
+using System.Text.Json;
+using System.Text.RegularExpressions;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Models.Editors;
 using Umbraco.Cms.Core.PropertyEditors;
@@ -10,7 +12,7 @@ namespace Binbraco.VisualEditor;
 /// <summary>
 /// Turns the backoffice's editor values into stored values without saving anything.
 /// </summary>
-public sealed class VisualEditorSessionFactory(
+public sealed partial class VisualEditorSessionFactory(
     PropertyEditorCollection propertyEditors,
     IDataTypeService dataTypeService)
 {
@@ -26,6 +28,7 @@ public sealed class VisualEditorSessionFactory(
         IContent content,
         string? culture,
         string name,
+        string viewerPass,
         IEnumerable<VisualEditorPropertyValue> values)
     {
         var propertyTypes = content.Properties.ToDictionary(property => property.Alias, property => property.PropertyType);
@@ -39,8 +42,26 @@ public sealed class VisualEditorSessionFactory(
             }
         }
 
-        return new VisualEditorSession(content.Key, culture, name, sourceValues);
+        return new VisualEditorSession(content.Key, culture, name, viewerPass, sourceValues);
     }
+
+    /// <summary>
+    /// Removes references to files not yet saved, at any depth, so converting a block or a rich text
+    /// value cannot move them into media. The preview then shows what the editor shows.
+    /// </summary>
+    private static object? WithoutPendingFiles(object? value)
+    {
+        string json = JsonSerializer.Serialize(value);
+        if (!PendingFile().IsMatch(json))
+        {
+            return value;
+        }
+
+        return JsonSerializer.Deserialize<JsonElement>(PendingFile().Replace(json, string.Empty));
+    }
+
+    [GeneratedRegex("""\s*data-tmpimg=(?:\\"|\\u0022)[^"\\]*(?:\\"|\\u0022)|"temporaryFileId":"[^"]*",?""")]
+    private static partial Regex PendingFile();
 
     private async Task<object?> ToSourceValueAsync(
         IContent content,
@@ -64,7 +85,7 @@ public sealed class VisualEditorSessionFactory(
         }
 
         IDataType? dataType = await dataTypeService.GetAsync(propertyType.DataTypeKey);
-        var editorValue = new ContentPropertyData(value.Value, dataType?.ConfigurationObject)
+        var editorValue = new ContentPropertyData(WithoutPendingFiles(value.Value), dataType?.ConfigurationObject)
         {
             ContentKey = content.Key,
             PropertyTypeKey = propertyType.Key,

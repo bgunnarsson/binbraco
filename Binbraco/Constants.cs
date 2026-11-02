@@ -6,6 +6,10 @@ namespace Binbraco
 
         public const string VisualEditorTokenParameter = "binbraco-preview";
 
+        public const string VisualEditorPublishedParameter = "binbraco-published";
+
+        public const string VisualEditorViewerCookie = "binbraco-preview-viewer";
+
         public const string VisualEditorRequestItem = "Binbraco.VisualEditor.Request";
     }
 }

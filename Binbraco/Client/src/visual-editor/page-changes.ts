@@ -1,0 +1,98 @@
+const FIELD_ATTRIBUTE = "data-binbraco-field";
+const BLOCK_ATTRIBUTE = "data-binbraco-block";
+const SNIPPET_LENGTH = 60;
+
+export type PageChange = { kind: "added" | "changed" | "moved" | "removed"; label: string; element?: Element };
+
+function normalise(html: string) {
+  return html.replace(/\s+/g, " ").trim();
+}
+
+function snippet(element: Element) {
+  const text = normalise(element.textContent ?? "");
+  return text.length > SNIPPET_LENGTH ? `${text.slice(0, SNIPPET_LENGTH)}…` : text || "An element with no text";
+}
+
+function blocksByKey(page: Document) {
+  return new Map([...page.querySelectorAll(`[${BLOCK_ATTRIBUTE}]`)].map((block) => [block.getAttribute(BLOCK_ATTRIBUTE)!, block]));
+}
+
+/** Fields directly in a scope: a field inside a block belongs to the block, and a field holding blocks is not compared. */
+function ownFields(scope: Element, block: Element | null) {
+  return [...scope.querySelectorAll(`[${FIELD_ATTRIBUTE}]`)].filter(
+    (field) => field.parentElement?.closest(`[${BLOCK_ATTRIBUTE}]`) === block && !field.querySelector(`[${BLOCK_ATTRIBUTE}]`),
+  );
+}
+
+function compareFields(draftScope: Element, publishedScope: Element, block: Element | null): Array<PageChange> {
+  const changes: Array<PageChange> = [];
+  const unmatched = ownFields(publishedScope, block === draftScope ? publishedScope : null);
+
+  for (const field of ownFields(draftScope, block)) {
+    const alias = field.getAttribute(FIELD_ATTRIBUTE);
+    const index = unmatched.findIndex((candidate) => candidate.getAttribute(FIELD_ATTRIBUTE) === alias);
+    const counterpart = index === -1 ? undefined : unmatched.splice(index, 1)[0];
+
+    if (!counterpart || normalise(counterpart.outerHTML) !== normalise(field.outerHTML)) {
+      changes.push({ kind: "changed", label: snippet(field), element: field });
+    }
+  }
+
+  return changes;
+}
+
+function compareMetadata(draft: Document, published: Document): Array<PageChange> {
+  const description = (page: Document) => page.querySelector('meta[name="description"]')?.getAttribute("content") ?? "";
+  const changes: Array<PageChange> = [];
+
+  if (draft.title !== published.title) {
+    changes.push({ kind: "changed", label: `Page title: ${draft.title}` });
+  }
+  if (description(draft) !== description(published)) {
+    changes.push({ kind: "changed", label: `Meta description: ${description(draft) || "removed"}` });
+  }
+
+  return changes;
+}
+
+function compareBlocks(draft: Document, published: Document): Array<PageChange> {
+  const changes: Array<PageChange> = [];
+  const draftBlocks = blocksByKey(draft);
+  const publishedBlocks = blocksByKey(published);
+  const sharedOrder = (blocks: Map<string, Element>, other: Map<string, Element>) => [...blocks.keys()].filter((key) => other.has(key));
+  const publishedOrder = sharedOrder(publishedBlocks, draftBlocks);
+  const draftOrder = sharedOrder(draftBlocks, publishedBlocks);
+
+  for (const [key, block] of draftBlocks) {
+    const counterpart = publishedBlocks.get(key);
+    if (!counterpart) {
+      changes.push({ kind: "added", label: snippet(block), element: block });
+      continue;
+    }
+
+    if (normalise(counterpart.outerHTML) !== normalise(block.outerHTML)) {
+      const fields = compareFields(block, counterpart, block);
+      changes.push(...(fields.length ? fields : [{ kind: "changed" as const, label: snippet(block), element: block }]));
+    }
+    if (draftOrder.indexOf(key) !== publishedOrder.indexOf(key)) {
+      changes.push({ kind: "moved", label: snippet(block), element: block });
+    }
+  }
+
+  for (const [key, block] of publishedBlocks) {
+    if (!draftBlocks.has(key)) {
+      changes.push({ kind: "removed", label: snippet(block) });
+    }
+  }
+
+  return changes;
+}
+
+/** Compares two rendered pages by their markers, so a change is named per block and field. */
+export function comparePages(draft: Document, published: Document): Array<PageChange> {
+  return [
+    ...compareMetadata(draft, published),
+    ...compareFields(draft.body, published.body, null),
+    ...compareBlocks(draft, published),
+  ];
+}

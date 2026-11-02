@@ -13,6 +13,7 @@ export type CreateVisualEditorSessionRequest = {
 
 export type CreateVisualEditorSessionResponse = {
     url: string;
+    publishedUrl?: string | null;
 };
 
 export type VisualEditorPropertyValue = {

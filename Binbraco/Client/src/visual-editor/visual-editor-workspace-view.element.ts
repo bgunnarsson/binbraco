@@ -8,8 +8,29 @@ import { UMB_PROPERTY_DATASET_CONTEXT } from "@umbraco-cms/backoffice/property";
 import type { ManifestWorkspaceView } from "@umbraco-cms/backoffice/workspace";
 import { UmbVariantId } from "@umbraco-cms/backoffice/variant";
 import { postVisualEditorSessions } from "../api/sdk.gen.js";
-import { openBlock, revealField } from "./form-navigation.js";
-import { connectFrame, refreshFrame, type FrameTarget } from "./preview-frame.js";
+import {
+  blockField,
+  duplicateBlock,
+  findBlock,
+  moveBlock,
+  removeBlock,
+  setBlockField,
+  type BlockListValue,
+} from "./block-values.js";
+import { EditHistory } from "./edit-history.js";
+import { addBlockAfter, openBlock, revealField } from "./form-navigation.js";
+import { comparePages, type PageChange } from "./page-changes.js";
+import { checkPage, type PageIssue } from "./page-check.js";
+import {
+  clearChanges,
+  connectFrame,
+  fetchPage,
+  markChanges,
+  refreshFrame,
+  showElement,
+  type BlockAction,
+  type FrameTarget,
+} from "./preview-frame.js";
 
 const REFRESH_DELAY = 250;
 const CONTENT_EDITOR_VIEW = "Umb.WorkspaceView.Document.Edit";
@@ -20,19 +41,37 @@ const DEVICES = [
   { label: "Mobile", icon: "icon-iphone", width: "390px" },
 ];
 
+type DocumentValue = { alias: string; culture?: string | null; segment?: string | null; value?: unknown };
+type Panel = "changes" | "check";
+
+const CHANGE_LABELS: Record<PageChange["kind"], string> = {
+  added: "Added",
+  changed: "Changed",
+  moved: "Moved",
+  removed: "Removed",
+};
+
 @customElement("binbraco-visual-editor-workspace-view")
 export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElement {
   #workspace?: typeof UMB_DOCUMENT_WORKSPACE_CONTEXT.TYPE;
   #variantId = UmbVariantId.CreateInvariant();
-  #values: Array<{ alias: string; culture?: string | null; segment?: string | null; value?: unknown }> = [];
+  #values: Array<DocumentValue> = [];
   #name = "";
   #refreshTimer?: number;
   #refreshAbort?: AbortController;
+  #history = new EditHistory<Array<DocumentValue>>();
+  #restoring = false;
+  #publishedUrl?: string | null;
 
   @state() private _form?: HTMLElement;
   @state() private _frameUrl?: string;
   @state() private _deviceWidth = DEVICES[0].width;
   @state() private _message?: string;
+  @state() private _panel?: Panel;
+  @state() private _issues: Array<PageIssue> = [];
+  @state() private _changes: Array<PageChange> = [];
+  @state() private _canUndo = false;
+  @state() private _canRedo = false;
 
   constructor() {
     super();
@@ -54,6 +93,7 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
     });
 
     this.#loadForm();
+    this.addEventListener("keydown", this.#onKeydown);
   }
 
   override disconnectedCallback() {
@@ -74,7 +114,138 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
     this.#refreshTimer = window.setTimeout(() => this.#refresh(), REFRESH_DELAY);
   }
 
+  #onKeydown = (event: KeyboardEvent) => {
+    const typing = event.composedPath().some((target) => (target as Element).matches?.("input, textarea, select, [contenteditable=true]"));
+    if (!typing && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
+      event.preventDefault();
+      this.#restore(event.shiftKey ? this.#history.redo() : this.#history.undo());
+    }
+  };
+
+  /** Only values this editor shows: another language's or segment's are left alone. */
+  #visibleValues() {
+    const culture = this.#variantId.culture;
+    return this.#values.filter((value) => !value.segment && (!value.culture || value.culture === culture));
+  }
+
+  #frame() {
+    return this.shadowRoot?.querySelector("iframe") ?? undefined;
+  }
+
+  #isReadOnly() {
+    return this.#workspace?.readOnlyGuard.getIsPermittedForVariant(this.#variantId) ?? true;
+  }
+
+  #setValue(alias: string, value: unknown) {
+    const current = this.#visibleValues().find((item) => item.alias === alias);
+    const variant = UmbVariantId.Create({ culture: current?.culture ?? null, segment: current?.segment ?? null });
+    this.#workspace?.setPropertyValue(alias, value, variant);
+  }
+
+  #storedText({ blockKey, alias }: FrameTarget) {
+    if (!alias || this.#isReadOnly()) {
+      return undefined;
+    }
+
+    const values = this.#visibleValues();
+    const found = blockKey ? findBlock(values, blockKey) : undefined;
+    if (blockKey && !found) {
+      return undefined;
+    }
+
+    const value = found ? blockField(found.value, blockKey!, alias) : values.find((item) => item.alias === alias)?.value;
+    return typeof value === "string" ? value : undefined;
+  }
+
+  #setText({ blockKey, alias }: FrameTarget, text: string) {
+    const found = blockKey ? findBlock(this.#visibleValues(), blockKey) : undefined;
+    if (found) {
+      this.#setValue(found.alias, setBlockField(found.value, blockKey!, alias!, text));
+    } else if (alias) {
+      this.#setValue(alias, text);
+    }
+  }
+
+  #runBlockAction(action: BlockAction, blockKey: string) {
+    const found = findBlock(this.#visibleValues(), blockKey);
+    if (!found) {
+      return;
+    }
+
+    if (action === "add") {
+      if (this._form) {
+        addBlockAfter(this._form, blockKey);
+      }
+      return;
+    }
+
+    const changes: Record<Exclude<BlockAction, "add">, (value: BlockListValue) => BlockListValue> = {
+      up: (value) => moveBlock(value, blockKey, -1),
+      down: (value) => moveBlock(value, blockKey, 1),
+      duplicate: (value) => duplicateBlock(value, blockKey),
+      remove: (value) => removeBlock(value, blockKey),
+    };
+    this.#setValue(found.alias, changes[action](found.value));
+  }
+
+  /** Puts back every value that differs from a snapshot taken by the history. */
+  #restore(snapshot?: Array<DocumentValue>) {
+    if (!snapshot) {
+      return;
+    }
+
+    this.#restoring = true;
+    const current = this.#visibleValues();
+    for (const { alias, value } of snapshot) {
+      if (JSON.stringify(current.find((item) => item.alias === alias)?.value) !== JSON.stringify(value)) {
+        this.#setValue(alias, value);
+      }
+    }
+    this.#syncHistory();
+  }
+
+  #syncHistory() {
+    this._canUndo = this.#history.canUndo;
+    this._canRedo = this.#history.canRedo;
+  }
+
+  async #inspect(signal?: AbortSignal) {
+    const page = this.#frame()?.contentDocument;
+    if (!page?.body) {
+      return;
+    }
+
+    this._issues = checkPage(page);
+
+    if (this._panel !== "changes") {
+      clearChanges(page);
+      return;
+    }
+
+    if (!this.#publishedUrl) {
+      this._changes = [];
+      return;
+    }
+
+    clearChanges(page);
+    const published = await fetchPage(this.#publishedUrl, signal ?? new AbortController().signal);
+    this._changes = comparePages(page, published);
+    markChanges(page, this._changes);
+  }
+
+  #togglePanel(panel: Panel) {
+    this._panel = this._panel === panel ? undefined : panel;
+    this.#inspect();
+  }
+
   async #refresh() {
+    if (this.#restoring) {
+      this.#restoring = false;
+    } else {
+      this.#history.record(this.#visibleValues());
+      this.#syncHistory();
+    }
+
     const documentKey = this.#workspace?.getUnique();
     if (!documentKey) {
       return;
@@ -96,14 +267,14 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
           documentKey,
           culture,
           name: this.#name,
-          values: this.#values
-            .filter((value) => !value.segment && (!value.culture || value.culture === culture))
-            .map(({ alias, value }) => ({ alias, value })),
+          values: this.#visibleValues().map(({ alias, value }) => ({ alias, value })),
         },
       });
 
+      this.#publishedUrl = data.publishedUrl;
       if (this._frameUrl) {
-        await refreshFrame(this.shadowRoot!.querySelector("iframe")!, data.url, abort.signal);
+        await refreshFrame(this.#frame()!, data.url, abort.signal);
+        await this.#inspect(abort.signal);
       } else {
         this._frameUrl = data.url;
       }
@@ -121,7 +292,16 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
   }
 
   #onFrameLoad(event: Event) {
-    connectFrame(event.target as HTMLIFrameElement, (target) => this.#selectTarget(target));
+    connectFrame(event.target as HTMLIFrameElement, {
+      onSelect: (target) => this.#selectTarget(target),
+      storedText: (target) => this.#storedText(target),
+      onTextInput: (target, text) => this.#setText(target, text),
+      canEditBlock: (blockKey) => !this.#isReadOnly() && !!findBlock(this.#visibleValues(), blockKey),
+      onBlockAction: (action, blockKey) => this.#runBlockAction(action, blockKey),
+      onUndo: () => this.#restore(this.#history.undo()),
+      onRedo: () => this.#restore(this.#history.redo()),
+    });
+    this.#inspect();
   }
 
   #selectTarget({ blockKey, alias }: FrameTarget) {
@@ -136,37 +316,95 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
     }
   }
 
+  #renderChanges() {
+    if (!this.#publishedUrl) {
+      return html`<p class="empty">This page has not been published, so all of it is new.</p>`;
+    }
+
+    if (this._changes.length === 0) {
+      return html`<p class="empty">This draft matches the published page.</p>`;
+    }
+
+    return this._changes.map((change) => html`
+      <button class="item" ?disabled=${!change.element} @click=${() => change.element && showElement(change.element)}>
+        <span class="tag ${change.kind}">${CHANGE_LABELS[change.kind]}</span>
+        <span>${change.label}</span>
+      </button>
+    `);
+  }
+
+  #renderCheck() {
+    if (this._issues.length === 0) {
+      return html`<p class="empty">No problems found on this page.</p>`;
+    }
+
+    return this._issues.map((issue) => html`
+      <button class="item" ?disabled=${!issue.element} @click=${() => issue.element && showElement(issue.element)}>
+        <span class="tag ${issue.severity}">${issue.severity === "error" ? "Error" : "Warning"}</span>
+        <span>${issue.message}</span>
+      </button>
+    `);
+  }
+
   override render() {
     return html`
-      <section class="form">${this._form ?? nothing}</section>
       <section class="preview">
-        <uui-button-group class="devices">
-          ${DEVICES.map((device) => html`
-            <uui-button
-              compact
-              look=${device.width === this._deviceWidth ? "primary" : "secondary"}
-              label=${device.label}
-              @click=${() => (this._deviceWidth = device.width)}>
-              <uui-icon name=${device.icon}></uui-icon>
+        <div class="toolbar">
+          <uui-button-group>
+            <uui-button compact look="secondary" label="Undo" ?disabled=${!this._canUndo} @click=${() => this.#restore(this.#history.undo())}>
+              <uui-icon name="icon-undo"></uui-icon>
             </uui-button>
-          `)}
-        </uui-button-group>
+            <uui-button compact look="secondary" label="Redo" ?disabled=${!this._canRedo} @click=${() => this.#restore(this.#history.redo())}>
+              <uui-icon name="icon-redo"></uui-icon>
+            </uui-button>
+          </uui-button-group>
+          <uui-button-group>
+            ${DEVICES.map((device) => html`
+              <uui-button
+                compact
+                look=${device.width === this._deviceWidth ? "primary" : "secondary"}
+                label=${device.label}
+                @click=${() => (this._deviceWidth = device.width)}>
+                <uui-icon name=${device.icon}></uui-icon>
+              </uui-button>
+            `)}
+          </uui-button-group>
+          <uui-button-group>
+            <uui-button
+              look=${this._panel === "changes" ? "primary" : "secondary"}
+              label="Changes"
+              @click=${() => this.#togglePanel("changes")}>
+              Changes${this._panel === "changes" ? ` (${this._changes.length})` : ""}
+            </uui-button>
+            <uui-button
+              look=${this._panel === "check" ? "primary" : "secondary"}
+              label="Page check"
+              @click=${() => this.#togglePanel("check")}>
+              Page check (${this._issues.length})
+            </uui-button>
+          </uui-button-group>
+        </div>
+        ${this._panel
+          ? html`<div class="panel">${this._panel === "changes" ? this.#renderChanges() : this.#renderCheck()}</div>`
+          : nothing}
         ${this._message ? html`<p class="message">${this._message}</p>` : nothing}
         ${this._frameUrl
           ? html`<iframe
               title="Page preview"
+              sandbox="allow-same-origin allow-scripts allow-forms"
               src=${this._frameUrl}
               style="width: ${this._deviceWidth}"
               @load=${this.#onFrameLoad}></iframe>`
           : nothing}
       </section>
+      <section class="form">${this._form ?? nothing}</section>
     `;
   }
 
   static override styles = css`
     :host {
       display: grid;
-      grid-template-columns: minmax(360px, 2fr) 3fr;
+      grid-template-columns: 3fr minmax(360px, 2fr);
       height: 100%;
       min-height: 0;
     }
@@ -174,7 +412,7 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
     .form {
       min-width: 0;
       overflow: auto;
-      border-right: 1px solid var(--uui-color-border);
+      border-left: 1px solid var(--uui-color-border);
     }
 
     .preview {
@@ -186,6 +424,76 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
       min-height: 0;
       padding: var(--uui-size-space-3);
       background: var(--uui-color-surface-alt);
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: var(--uui-size-space-3);
+      width: 100%;
+    }
+
+    .panel {
+      flex: none;
+      width: 100%;
+      max-height: 30%;
+      overflow: auto;
+      background: var(--uui-color-surface);
+      border: 1px solid var(--uui-color-border);
+    }
+
+    .empty {
+      margin: 0;
+      padding: var(--uui-size-space-3);
+    }
+
+    .item {
+      display: flex;
+      gap: var(--uui-size-space-3);
+      align-items: baseline;
+      width: 100%;
+      padding: var(--uui-size-space-2) var(--uui-size-space-3);
+      color: inherit;
+      font: inherit;
+      text-align: left;
+      background: none;
+      border: 0;
+      border-bottom: 1px solid var(--uui-color-divider);
+      cursor: pointer;
+    }
+
+    .item:disabled {
+      cursor: default;
+    }
+
+    .item:not(:disabled):hover {
+      background: var(--uui-color-surface-emphasis);
+    }
+
+    .tag {
+      flex: none;
+      width: 5em;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .tag.added {
+      color: #1b8a4b;
+    }
+
+    .tag.changed,
+    .tag.warning {
+      color: #946500;
+    }
+
+    .tag.moved {
+      color: #7a3fb5;
+    }
+
+    .tag.removed,
+    .tag.error {
+      color: var(--uui-color-danger);
     }
 
     .message {

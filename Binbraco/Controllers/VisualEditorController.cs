@@ -47,14 +47,43 @@ namespace Binbraco.Controllers
                 return Conflict();
             }
 
+            // A user who may only browse sees the document as saved: their values could otherwise
+            // point a picker at content outside what they are allowed to see.
+            AuthorizationResult update = await authorizationService.AuthorizeAsync(
+                User,
+                ContentPermissionResource.WithKeys(ActionUpdate.ActionLetter, request.DocumentKey),
+                AuthorizationPolicies.ContentPermissionByResource);
+
             VisualEditorSession session = await sessionFactory.CreateAsync(
                 content,
                 request.Culture,
-                request.Name,
-                request.Values);
+                update.Succeeded ? request.Name : content.Name ?? string.Empty,
+                ViewerPass(),
+                update.Succeeded ? request.Values : []);
             string token = sessionStore.Store(backOfficeSecurityAccessor.BackOfficeSecurity!.CurrentUser!.Key, session);
 
-            return Ok(new CreateVisualEditorSessionResponse($"/?{Constants.VisualEditorTokenParameter}={token}"));
+            string url = $"/?{Constants.VisualEditorTokenParameter}={token}";
+            string? publishedUrl = content.Published ? $"{url}&{Constants.VisualEditorPublishedParameter}=true" : null;
+
+            return Ok(new CreateVisualEditorSessionResponse(url, publishedUrl));
+        }
+
+        /// <summary>Keeps the browser's pass, because its open frames are using it.</summary>
+        private string ViewerPass()
+        {
+            if (Request.Cookies.TryGetValue(Constants.VisualEditorViewerCookie, out string? pass))
+            {
+                return pass;
+            }
+
+            pass = VisualEditorSessionStore.CreateViewerPass();
+            Response.Cookies.Append(Constants.VisualEditorViewerCookie, pass, new CookieOptions
+            {
+                HttpOnly = true,
+                Secure = Request.IsHttps,
+                SameSite = SameSiteMode.Strict,
+            });
+            return pass;
         }
     }
 
@@ -69,5 +98,5 @@ namespace Binbraco.Controllers
         public required IReadOnlyList<VisualEditorPropertyValue> Values { get; init; }
     }
 
-    public sealed record CreateVisualEditorSessionResponse(string Url);
+    public sealed record CreateVisualEditorSessionResponse(string Url, string? PublishedUrl);
 }
