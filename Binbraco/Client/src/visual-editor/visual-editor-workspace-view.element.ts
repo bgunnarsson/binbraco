@@ -93,6 +93,7 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
   @state() private _panel?: Panel;
   @state() private _treeHidden = loadHidden("tree");
   @state() private _formHidden = loadHidden("form");
+  @state() private _formFloating = false;
   @state() private _issues: Array<PageIssue> = [];
   @state() private _changes: Array<PageChange> = [];
   @state() private _canUndo = false;
@@ -169,6 +170,7 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
 
   #applySides() {
     this.toggleAttribute("form-hidden", this._formHidden);
+    this.toggleAttribute("form-floating", this._formFloating);
     setTreeHidden(this._treeHidden);
   }
 
@@ -177,8 +179,15 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
       this._treeHidden = hidden;
     } else {
       this._formHidden = hidden;
+      this._formFloating = false;
     }
     saveHidden(side, hidden);
+    this.#applySides();
+  }
+
+  /** A hidden form comes back over the preview, so opening it does not resize the page being edited. */
+  #setFormFloating(floating: boolean) {
+    this._formFloating = floating;
     this.#applySides();
   }
 
@@ -401,7 +410,10 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
     connectFrame(event.target as HTMLIFrameElement, {
       onSelect: (target) => this.#selectTarget(target),
       onRichText: (target, element, markup) => this.#editRichText(target, element, markup),
-      onOutsideClick: () => this.#endRichText(),
+      onOutsideClick: () => {
+        this.#endRichText();
+        this.#setFormFloating(false);
+      },
       onDictionary: (key) => this.#editDictionary(key),
       storedText: (target) => this.#storedText(target),
       storedMarkup: (target) => editableMarkup(this.#storedValue(target)),
@@ -430,7 +442,7 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
       openBlock(this._form, blockKey, alias);
     } else if (alias) {
       if (this._formHidden) {
-        this.#setHidden("form", false);
+        this.#setFormFloating(true);
         await this.updateComplete;
       }
       revealField(this._form, alias);
@@ -666,12 +678,22 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
               @load=${this.#onFrameLoad}></iframe>`
           : nothing}
       </section>
-      <section class="form">${this._form ?? nothing}</section>
+      <section class="form">
+        ${this._formFloating
+          ? html`<div class="form-close">
+              <uui-button compact look="secondary" label="Close the form" @click=${() => this.#setFormFloating(false)}>
+                <uui-icon name="icon-delete"></uui-icon>
+              </uui-button>
+            </div>`
+          : nothing}
+        ${this._form ?? nothing}
+      </section>
     `;
   }
 
   static override styles = css`
     :host {
+      position: relative;
       display: grid;
       grid-template-columns: 3fr minmax(360px, 2fr);
       height: 100%;
@@ -684,6 +706,28 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
 
     :host([form-hidden]) .form {
       display: none;
+    }
+
+    :host([form-hidden][form-floating]) .form {
+      position: absolute;
+      inset-block: 0;
+      inset-inline-end: 0;
+      z-index: 2;
+      display: block;
+      width: max(360px, 40%);
+      max-width: 100%;
+      background: var(--uui-color-background);
+      box-shadow: var(--uui-shadow-depth-3);
+    }
+
+    .form-close {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      display: flex;
+      justify-content: flex-end;
+      padding: var(--uui-size-space-2);
+      background: var(--uui-color-background);
     }
 
     .form {
