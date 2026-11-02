@@ -4,12 +4,12 @@
 }
 <section class="hero">
     <div class="hero__text">
-        <p class="hero__eyebrow">@hero.Eyebrow</p>
-        <h1>@hero.Heading</h1>
-        <p class="lead">@hero.Lead</p>
+        <p class="hero__eyebrow" bb-field="eyebrow">@hero.Eyebrow</p>
+        <h1 bb-field="heading">@hero.Heading</h1>
+        <p class="lead" bb-field="lead">@hero.Lead</p>
     </div>
     @if (hero.Image is not null)
     {
-        <img class="hero__image" src="@hero.Image.Url()" alt="" />
+        <img class="hero__image" bb-field="image" src="@hero.Image.Url()" alt="" />
     }
 </section>

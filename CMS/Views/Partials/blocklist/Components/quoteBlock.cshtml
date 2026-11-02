@@ -1,5 +1,5 @@
 @inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage<Umbraco.Cms.Core.Models.Blocks.BlockListItem<ContentModels.QuoteBlock>>
 <blockquote class="quote">
-    <p>@Model.Content.Quote</p>
-    <cite>@Model.Content.Attribution</cite>
+    <p bb-field="quote">@Model.Content.Quote</p>
+    <cite bb-field="attribution">@Model.Content.Attribution</cite>
 </blockquote>

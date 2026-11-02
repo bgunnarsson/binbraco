@@ -1,5 +1,5 @@
 @inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage<Umbraco.Cms.Core.Models.Blocks.BlockListItem<ContentModels.ImageBlock>>
 <figure class="figure">
-    <img class="wide-image" src="@Model.Content.Image?.Url()" alt="" />
-    <figcaption>@Model.Content.Caption</figcaption>
+    <img class="wide-image" bb-field="image" src="@Model.Content.Image?.Url()" alt="" />
+    <figcaption bb-field="caption">@Model.Content.Caption</figcaption>
 </figure>

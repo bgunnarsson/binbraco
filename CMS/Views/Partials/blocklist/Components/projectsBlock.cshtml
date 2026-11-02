@@ -6,6 +6,6 @@
         .Take(3);
 }
 <section class="section">
-    <h2>@Model.Content.Heading</h2>
+    <h2 bb-field="heading">@Model.Content.Heading</h2>
     @await Html.PartialAsync("~/Views/Partials/projectGrid.cshtml", projects)
 </section>

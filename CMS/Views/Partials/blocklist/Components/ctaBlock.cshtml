@@ -1,5 +1,5 @@
 @inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage<Umbraco.Cms.Core.Models.Blocks.BlockListItem<ContentModels.CtaBlock>>
 <section class="cta">
-    <h2>@Model.Content.Heading</h2>
-    <a class="button" href="@Model.Content.ButtonUrl">@Model.Content.ButtonLabel</a>
+    <h2 bb-field="heading">@Model.Content.Heading</h2>
+    <a class="button" bb-field="buttonLabel" href="@Model.Content.ButtonUrl">@Model.Content.ButtonLabel</a>
 </section>

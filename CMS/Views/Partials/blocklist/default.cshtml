@@ -8,6 +8,8 @@
         if (block?.ContentKey == null) { continue; }
         var data = block.Content;
 
-        @await Html.PartialAsync("blocklist/Components/" + data.ContentType.Alias, block)
+        <bb-block key="block.ContentKey">
+            @await Html.PartialAsync("blocklist/Components/" + data.ContentType.Alias, block)
+        </bb-block>
     }
 </div>

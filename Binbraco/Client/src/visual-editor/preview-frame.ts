@@ -1,14 +1,22 @@
 import { Idiomorph } from "idiomorph";
 
 const FIELD_ATTRIBUTE = "data-binbraco-field";
+const BLOCK_ATTRIBUTE = "data-binbraco-block";
+
+export type FrameTarget = { blockKey?: string; alias?: string };
 
 const FRAME_STYLES = `
-  [${FIELD_ATTRIBUTE}] { cursor: pointer; }
-  [${FIELD_ATTRIBUTE}]:hover { outline: 2px solid #3544b1; outline-offset: 2px; }
+  [${FIELD_ATTRIBUTE}], [${BLOCK_ATTRIBUTE}] { cursor: pointer; }
+  [${BLOCK_ATTRIBUTE}]:hover { outline: 2px dashed #3544b1; outline-offset: -2px; }
+  [${BLOCK_ATTRIBUTE}] [${FIELD_ATTRIBUTE}]:hover,
+  :not([${BLOCK_ATTRIBUTE}]) > [${FIELD_ATTRIBUTE}]:not(:has([${BLOCK_ATTRIBUTE}])):hover {
+    outline: 2px solid #3544b1;
+    outline-offset: 2px;
+  }
 `;
 
 /** Prepares a freshly loaded document: field hints, and clicks that select instead of navigate. */
-export function connectFrame(frame: HTMLIFrameElement, onFieldClick: (alias: string) => void) {
+export function connectFrame(frame: HTMLIFrameElement, onTargetClick: (target: FrameTarget) => void) {
   const frameDocument = frame.contentDocument;
   if (!frameDocument) {
     return;
@@ -23,13 +31,21 @@ export function connectFrame(frame: HTMLIFrameElement, onFieldClick: (alias: str
     (event) => {
       event.preventDefault();
       event.stopPropagation();
-      const field = (event.target as Element).closest(`[${FIELD_ATTRIBUTE}]`);
-      if (field) {
-        onFieldClick(field.getAttribute(FIELD_ATTRIBUTE)!);
-      }
+      onTargetClick(findTarget(event.target as Element));
     },
     { capture: true },
   );
+}
+
+/** A field inside a block belongs to that block; the property holding the blocks does not. */
+function findTarget(element: Element): FrameTarget {
+  const block = element.closest(`[${BLOCK_ATTRIBUTE}]`);
+  const field = element.closest(`[${FIELD_ATTRIBUTE}]`);
+
+  return {
+    blockKey: block?.getAttribute(BLOCK_ATTRIBUTE) ?? undefined,
+    alias: (block ? block.contains(field) : true) ? field?.getAttribute(FIELD_ATTRIBUTE) ?? undefined : undefined,
+  };
 }
 
 /** Morphs the rendered page into the frame, which keeps scroll position and avoids a reload flash. */

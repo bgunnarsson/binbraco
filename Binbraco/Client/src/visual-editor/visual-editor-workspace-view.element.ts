@@ -8,8 +8,8 @@ import { UMB_PROPERTY_DATASET_CONTEXT } from "@umbraco-cms/backoffice/property";
 import type { ManifestWorkspaceView } from "@umbraco-cms/backoffice/workspace";
 import { UmbVariantId } from "@umbraco-cms/backoffice/variant";
 import { postVisualEditorSessions } from "../api/sdk.gen.js";
-import { findProperty } from "./find-property.js";
-import { connectFrame, refreshFrame } from "./preview-frame.js";
+import { openBlock, revealField } from "./form-navigation.js";
+import { connectFrame, refreshFrame, type FrameTarget } from "./preview-frame.js";
 
 const REFRESH_DELAY = 250;
 const CONTENT_EDITOR_VIEW = "Umb.WorkspaceView.Document.Edit";
@@ -121,20 +121,19 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
   }
 
   #onFrameLoad(event: Event) {
-    connectFrame(event.target as HTMLIFrameElement, (alias) => this.#focusField(alias));
+    connectFrame(event.target as HTMLIFrameElement, (target) => this.#selectTarget(target));
   }
 
-  #focusField(alias: string) {
-    const property = this._form && findProperty(this._form.shadowRoot ?? this._form, alias);
-    if (!property) {
+  #selectTarget({ blockKey, alias }: FrameTarget) {
+    if (!this._form) {
       return;
     }
 
-    property.scrollIntoView({ behavior: "smooth", block: "center" });
-    property.animate(
-      [{ backgroundColor: "var(--uui-color-focus)" }, { backgroundColor: "transparent" }],
-      { duration: 900, easing: "ease-out" },
-    );
+    if (blockKey) {
+      openBlock(this._form, blockKey, alias);
+    } else if (alias) {
+      revealField(this._form, alias);
+    }
   }
 
   override render() {
