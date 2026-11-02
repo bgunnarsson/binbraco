@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from "vitest";
-import { blockField, changedTexts, duplicateBlock, findBlock, moveBlock, removeBlock, setBlockField, type BlockListValue } from "./block-values.js";
+import { blockField, changedTexts, duplicateBlock, editableMarkup, findBlock, moveBlock, removeBlock, setBlockField, type BlockListValue } from "./block-values.js";
 import { editDictionaryItem, type DictionaryEditSteps } from "./dictionary-edit.js";
 import { EditHistory } from "./edit-history.js";
 import { MEDIA_ATTRIBUTE, clearMedia, markMedia, mediaReferences } from "./media-fields.js";
@@ -193,6 +193,59 @@ describe("page changes", () => {
     const draft = page('<p data-binbraco-field="intro">New</p>', "<title>New</title>");
     const published = page('<p data-binbraco-field="intro">Old</p>', "<title>Old</title>");
     expect(comparePages(draft, published).map((change) => change.label)).toEqual(["Page title: New", "New"]);
+  });
+});
+
+describe("rich text on the page", () => {
+  const stored = '<p><a href="/{localLink:abc}">Link</a></p>';
+
+  const open = (markup: string | undefined) => {
+    const frame = page('<div data-binbraco-field="text"><p><a href="/real-url">Link</a></p></div>');
+    frame.execCommand = vi.fn(() => true);
+    const handlers = {
+      onSelect: vi.fn(),
+      onTextInput: vi.fn(),
+      onTextEditEnd: vi.fn(),
+      storedText: () => undefined,
+      storedMarkup: () => markup,
+    } as unknown as FrameHandlers;
+    connectFrame({ contentDocument: frame } as HTMLIFrameElement, handlers);
+    frame.querySelector("a")!.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+    return { field: frame.querySelector<HTMLElement>("[data-binbraco-field]")!, handlers };
+  };
+
+  it("edits the stored markup, so a resolved link is not written back", () => {
+    const { field, handlers } = open(stored);
+
+    expect(field.getAttribute("contenteditable")).toBe("true");
+    expect(field.innerHTML).toBe(stored);
+
+    field.innerHTML = '<p><a href="/{localLink:abc}">Changed</a></p>';
+    field.dispatchEvent(new Event("input"));
+
+    expect(handlers.onTextInput).toHaveBeenCalledWith({ blockKey: undefined, alias: "text" }, field.innerHTML);
+  });
+
+  it("puts the markup back on Escape", () => {
+    const { field } = open(stored);
+    field.innerHTML = "<p>Changed</p>";
+
+    field.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+
+    expect(field.innerHTML).toBe(stored);
+  });
+
+  it("opens the form when the text cannot be edited here", () => {
+    const { field, handlers } = open(undefined);
+
+    expect(field.hasAttribute("contenteditable")).toBe(false);
+    expect(handlers.onSelect).toHaveBeenCalled();
+  });
+
+  it("keeps text with an embedded block in the form", () => {
+    expect(editableMarkup({ markup: "<p>Text</p>" })).toBe("<p>Text</p>");
+    expect(editableMarkup({ markup: '<umb-rte-block data-content-key="a"></umb-rte-block>' })).toBeUndefined();
+    expect(editableMarkup("<p>Text</p>")).toBeUndefined();
   });
 });
 

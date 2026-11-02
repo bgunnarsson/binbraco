@@ -13,7 +13,9 @@ import {
   blockField,
   changedTexts,
   duplicateBlock,
+  editableMarkup,
   findBlock,
+  isRichText,
   moveBlock,
   removeBlock,
   setBlockField,
@@ -199,7 +201,7 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
     this.#workspace?.setPropertyValue(alias, value, variant);
   }
 
-  #storedText({ blockKey, alias }: FrameTarget) {
+  #storedValue({ blockKey, alias }: FrameTarget) {
     if (!alias || this.#isReadOnly()) {
       return undefined;
     }
@@ -210,16 +212,23 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
       return undefined;
     }
 
-    const value = found ? blockField(found.value, blockKey!, alias) : values.find((item) => item.alias === alias)?.value;
+    return found ? blockField(found.value, blockKey!, alias) : values.find((item) => item.alias === alias)?.value;
+  }
+
+  #storedText(target: FrameTarget) {
+    const value = this.#storedValue(target);
     return typeof value === "string" ? value : undefined;
   }
 
-  #setText({ blockKey, alias }: FrameTarget, text: string) {
+  #setText(target: FrameTarget, text: string) {
+    const { blockKey, alias } = target;
+    const current = this.#storedValue(target);
+    const value = isRichText(current) ? { ...current, markup: text } : text;
     const found = blockKey ? findBlock(this.#visibleValues(), blockKey) : undefined;
     if (found) {
-      this.#setValue(found.alias, setBlockField(found.value, blockKey!, alias!, text));
+      this.#setValue(found.alias, setBlockField(found.value, blockKey!, alias!, value));
     } else if (alias) {
-      this.#setValue(alias, text);
+      this.#setValue(alias, value);
     }
   }
 
@@ -378,6 +387,7 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
       onSelect: (target) => this.#selectTarget(target),
       onDictionary: (key) => this.#editDictionary(key),
       storedText: (target) => this.#storedText(target),
+      storedMarkup: (target) => editableMarkup(this.#storedValue(target)),
       onTextInput: (target, text) => this.#setText(target, text),
       onTextEditEnd: () => this.#scheduleRefresh(),
       canEditBlock: (blockKey) => !this.#isReadOnly() && !!findBlock(this.#visibleValues(), blockKey),

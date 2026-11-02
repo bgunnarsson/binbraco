@@ -18,6 +18,8 @@ export type FrameHandlers = {
   onDictionary(key: string): void;
   /** The stored text of a target, if it can be edited on the page. */
   storedText(target: FrameTarget): string | undefined;
+  /** The stored markup of a rich text target, if it can be edited on the page. */
+  storedMarkup(target: FrameTarget): string | undefined;
   onTextInput(target: FrameTarget, text: string): void;
   onTextEditEnd(): void;
   canEditBlock(blockKey: string): boolean;
@@ -156,20 +158,36 @@ function createToolbar(page: Document, handlers: FrameHandlers) {
   });
 }
 
-function editInPlace(element: HTMLElement, stored: string, target: FrameTarget, handlers: FrameHandlers) {
-  const original = element.textContent ?? "";
-  if (original !== stored) {
-    element.textContent = stored;
+function pasteAsText(event: ClipboardEvent) {
+  event.preventDefault();
+  (event.target as Element).ownerDocument.execCommand("insertText", false, event.clipboardData?.getData("text/plain") ?? "");
+}
+
+/**
+ * Rich text is edited as stored, not as rendered: rendering resolves its links to real URLs, and
+ * those must not be written back.
+ */
+function editInPlace(element: HTMLElement, stored: string, target: FrameTarget, handlers: FrameHandlers, rich = false) {
+  const write = (value: string) => {
+    if (rich) {
+      element.innerHTML = value;
+    } else {
+      element.textContent = value;
+    }
+  };
+
+  if ((rich ? element.innerHTML : element.textContent) !== stored) {
+    write(stored);
   }
 
-  const onInput = () => handlers.onTextInput(target, element.textContent ?? "");
+  const onInput = () => handlers.onTextInput(target, (rich ? element.innerHTML : element.textContent) ?? "");
   const onKeydown = (event: KeyboardEvent) => {
     event.stopPropagation();
     if (event.key === "Escape") {
-      element.textContent = stored;
+      write(stored);
       onInput();
       element.blur();
-    } else if (event.key === "Enter" && !event.shiftKey) {
+    } else if (!rich && event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
       element.blur();
     }
@@ -183,12 +201,18 @@ function editInPlace(element: HTMLElement, stored: string, target: FrameTarget, 
       element.removeAttribute("contenteditable");
       element.removeEventListener("input", onInput);
       element.removeEventListener("keydown", onKeydown);
+      element.removeEventListener("paste", pasteAsText);
       handlers.onTextEditEnd();
     },
     { once: true },
   );
 
-  element.setAttribute("contenteditable", "plaintext-only");
+  if (rich) {
+    element.addEventListener("paste", pasteAsText);
+    element.ownerDocument.execCommand("defaultParagraphSeparator", false, "p");
+  }
+
+  element.setAttribute("contenteditable", rich ? "true" : "plaintext-only");
   element.focus();
 }
 
@@ -223,9 +247,12 @@ export function connectFrame(frame: HTMLIFrameElement, handlers: FrameHandlers) 
 
       const target = findTarget(element);
       const stored = handlers.storedText(target);
+      const markup = handlers.storedMarkup(target);
       const field = element.closest<HTMLElement>(`[${FIELD_ATTRIBUTE}]`);
       if (stored !== undefined && field?.textContent?.trim() === stored.trim()) {
         editInPlace(field, stored, target, handlers);
+      } else if (markup !== undefined && field) {
+        editInPlace(field, markup, target, handlers, true);
       } else {
         handlers.onSelect(target);
       }

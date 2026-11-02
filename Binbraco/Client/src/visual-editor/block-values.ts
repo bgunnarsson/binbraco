@@ -16,6 +16,20 @@ export type DocumentValue = { alias: string; value?: unknown };
 
 export type TextChange = { blockKey?: string; alias: string; before: string; after: string };
 
+export type RichTextValue = { markup: string; blocks?: unknown };
+
+export function isRichText(value: unknown): value is RichTextValue {
+  return typeof (value as RichTextValue | null | undefined)?.markup === "string";
+}
+
+/**
+ * The markup to edit on the page, if that is safe. An embedded block is an empty tag here, so it
+ * would show as nothing and could be deleted unseen; those fields stay in the form.
+ */
+export function editableMarkup(value: unknown) {
+  return isRichText(value) && !value.markup.includes("<umb-rte-block") ? value.markup : undefined;
+}
+
 function isBlockList(value: unknown): value is BlockListValue {
   return Array.isArray((value as BlockListValue | undefined)?.layout?.[LAYOUT_ALIAS]);
 }
