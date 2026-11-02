@@ -598,15 +598,15 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
     return html`
       <section class="preview">
         <div class="toolbar">
-          <uui-button-group>
+          <div class="toolbar-group">
             <uui-button compact look="secondary" label="Undo" ?disabled=${!this._canUndo} @click=${() => this.#restore(this.#history.undo())}>
               <uui-icon name="icon-undo"></uui-icon>
             </uui-button>
             <uui-button compact look="secondary" label="Redo" ?disabled=${!this._canRedo} @click=${() => this.#restore(this.#history.redo())}>
               <uui-icon name="icon-redo"></uui-icon>
             </uui-button>
-          </uui-button-group>
-          <uui-button-group>
+          </div>
+          <div class="toolbar-group">
             ${DEVICES.map((device) => html`
               <uui-button
                 compact
@@ -616,8 +616,8 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
                 <uui-icon name=${device.icon}></uui-icon>
               </uui-button>
             `)}
-          </uui-button-group>
-          <uui-button-group>
+          </div>
+          <div class="toolbar-group">
             <uui-button
               look=${this._panel === "changes" ? "primary" : "secondary"}
               label="Changes"
@@ -651,7 +651,7 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
               @click=${() => this.#toggleFocus()}>
               <uui-icon name="icon-fullscreen"></uui-icon>
             </uui-button>
-          </uui-button-group>
+          </div>
         </div>
         ${this._richText
           ? html`<div
@@ -754,6 +754,11 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
       justify-content: space-between;
       gap: var(--uui-size-space-3);
       width: 100%;
+    }
+
+    .toolbar-group {
+      display: flex;
+      gap: var(--uui-size-space-1);
     }
 
     .rich-text-toolbar {
