@@ -4,6 +4,7 @@ import { UMB_DOCUMENT_WORKSPACE_CONTEXT } from "@umbraco-cms/backoffice/document
 import { createExtensionElement } from "@umbraco-cms/backoffice/extension-api";
 import { umbExtensionsRegistry } from "@umbraco-cms/backoffice/extension-registry";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
+import { UmbMediaUrlRepository } from "@umbraco-cms/backoffice/media";
 import { UMB_PROPERTY_DATASET_CONTEXT } from "@umbraco-cms/backoffice/property";
 import type { ManifestWorkspaceView } from "@umbraco-cms/backoffice/workspace";
 import { UmbVariantId } from "@umbraco-cms/backoffice/variant";
@@ -21,6 +22,7 @@ import {
 import { EditHistory } from "./edit-history.js";
 import { loadFocused, saveFocused, setTreeHidden } from "./focus-mode.js";
 import { addBlockAfter, openBlock, revealField } from "./form-navigation.js";
+import { clearMedia, markMedia, mediaReferences } from "./media-fields.js";
 import { comparePages, type PageChange } from "./page-changes.js";
 import { checkPage, type PageIssue } from "./page-check.js";
 import {
@@ -65,6 +67,8 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
   #history = new EditHistory<Array<DocumentValue>>();
   #restoring = false;
   #publishedUrl?: string | null;
+  #mediaUrls = new UmbMediaUrlRepository(this);
+  #mediaPaths = new Map<string, string>();
 
   @state() private _form?: HTMLElement;
   @state() private _frameUrl?: string;
@@ -257,7 +261,13 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
     }
 
     this._issues = checkPage(page);
+    clearMedia(page);
+    await this.#compare(page, signal);
+    await this.#markMedia(page);
+  }
 
+  /** Runs without media markers, because only the draft has them and they would read as changes. */
+  async #compare(page: Document, signal?: AbortSignal) {
     if (this._panel !== "changes") {
       clearChanges(page);
       return;
@@ -272,6 +282,25 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
     const published = await fetchPage(this.#publishedUrl, signal ?? new AbortController().signal);
     this._changes = comparePages(page, published);
     markChanges(page, this._changes);
+  }
+
+  async #markMedia(page: Document) {
+    const references = mediaReferences(this.#visibleValues());
+    const unknown = references.map(({ mediaKey }) => mediaKey).filter((mediaKey) => !this.#mediaPaths.has(mediaKey));
+
+    if (unknown.length > 0) {
+      const { data } = await this.#mediaUrls.requestItems([...new Set(unknown)]);
+      for (const { unique, url } of data ?? []) {
+        if (url) {
+          this.#mediaPaths.set(unique, new URL(url, location.origin).pathname);
+        }
+      }
+    }
+
+    markMedia(page, references.flatMap(({ blockKey, alias, mediaKey }) => {
+      const path = this.#mediaPaths.get(mediaKey);
+      return path ? [{ blockKey, alias, path }] : [];
+    }));
   }
 
   #togglePanel(panel: Panel) {
@@ -342,6 +371,12 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
       onBlockAction: (action, blockKey) => this.#runBlockAction(action, blockKey),
       onUndo: () => this.#restore(this.#history.undo()),
       onRedo: () => this.#restore(this.#history.redo()),
+      onResize: () => {
+        const page = this.#frame()?.contentDocument;
+        if (page?.body) {
+          this.#markMedia(page);
+        }
+      },
     });
     this.#inspect();
   }

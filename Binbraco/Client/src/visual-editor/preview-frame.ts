@@ -1,5 +1,6 @@
 import { Idiomorph } from "idiomorph";
 import type { TextChange } from "./block-values.js";
+import { MEDIA_ATTRIBUTE } from "./media-fields.js";
 import type { PageChange } from "./page-changes.js";
 
 const FIELD_ATTRIBUTE = "data-binbraco-field";
@@ -20,6 +21,7 @@ export type FrameHandlers = {
   onBlockAction(action: BlockAction, blockKey: string): void;
   onUndo(): void;
   onRedo(): void;
+  onResize(): void;
 };
 
 const BLOCK_BUTTONS: Array<{ action: BlockAction; label: string; icon: string }> = [
@@ -31,13 +33,14 @@ const BLOCK_BUTTONS: Array<{ action: BlockAction; label: string; icon: string }>
 ];
 
 const FRAME_STYLES = `
-  [${FIELD_ATTRIBUTE}], [${BLOCK_ATTRIBUTE}] { cursor: pointer; }
+  [${FIELD_ATTRIBUTE}], [${BLOCK_ATTRIBUTE}], [${MEDIA_ATTRIBUTE}] { cursor: pointer; }
   [${BLOCK_ATTRIBUTE}]:hover { outline: 2px dashed #3544b1; outline-offset: -2px; }
   [${BLOCK_ATTRIBUTE}] [${FIELD_ATTRIBUTE}]:hover,
   :not([${BLOCK_ATTRIBUTE}]) > [${FIELD_ATTRIBUTE}]:not(:has([${BLOCK_ATTRIBUTE}])):hover {
     outline: 2px solid #3544b1;
     outline-offset: 2px;
   }
+  [${MEDIA_ATTRIBUTE}]:hover { outline: 2px solid #3544b1; outline-offset: -2px; }
   [contenteditable] { cursor: text; outline: 2px solid #3544b1 !important; outline-offset: 2px; }
   [${CHANGE_ATTRIBUTE}] { outline-offset: 2px; }
   [${CHANGE_ATTRIBUTE}="added"] { outline: 2px solid #1b8a4b; }
@@ -195,6 +198,8 @@ export function connectFrame(frame: HTMLIFrameElement, handlers: FrameHandlers) 
     { capture: true },
   );
 
+  frameDocument.defaultView?.addEventListener("resize", () => handlers.onResize());
+
   frameDocument.addEventListener("keydown", (event) => {
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
       event.preventDefault();
@@ -210,11 +215,12 @@ export function connectFrame(frame: HTMLIFrameElement, handlers: FrameHandlers) 
 /** A field inside a block belongs to that block; the property holding the blocks does not. */
 function findTarget(element: Element): FrameTarget {
   const block = element.closest(`[${BLOCK_ATTRIBUTE}]`);
-  const field = element.closest(`[${FIELD_ATTRIBUTE}]`);
+  const field = element.closest(`[${FIELD_ATTRIBUTE}], [${MEDIA_ATTRIBUTE}]`);
+  const alias = field?.getAttribute(FIELD_ATTRIBUTE) ?? field?.getAttribute(MEDIA_ATTRIBUTE) ?? undefined;
 
   return {
     blockKey: block?.getAttribute(BLOCK_ATTRIBUTE) ?? undefined,
-    alias: (block ? block.contains(field) : true) ? field?.getAttribute(FIELD_ATTRIBUTE) ?? undefined : undefined,
+    alias: (block ? block.contains(field) : true) ? alias : undefined,
   };
 }
 

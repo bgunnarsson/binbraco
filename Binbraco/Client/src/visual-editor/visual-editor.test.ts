@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { blockField, changedTexts, duplicateBlock, findBlock, moveBlock, removeBlock, setBlockField, type BlockListValue } from "./block-values.js";
 import { EditHistory } from "./edit-history.js";
+import { MEDIA_ATTRIBUTE, clearMedia, markMedia, mediaReferences } from "./media-fields.js";
 import { comparePages } from "./page-changes.js";
 import { checkPage } from "./page-check.js";
 
@@ -74,6 +75,51 @@ describe("changed texts", () => {
 
   it("ignores values that are not text", () => {
     expect(changedTexts([{ alias: "count", value: 1 }], [{ alias: "count", value: 2 }])).toEqual([]);
+  });
+});
+
+describe("media fields", () => {
+  const picked = (mediaKey: string) => [{ key: "x", mediaKey }];
+  const marked = (alias: string) => document.querySelectorAll(`[${MEDIA_ATTRIBUTE}="${alias}"]`);
+
+  const render = (body: string) => {
+    document.body.innerHTML = body;
+    return document;
+  };
+
+  it("lists media on the document and in blocks", () => {
+    const list = { contentData: [{ key: "a", values: [{ alias: "photo", value: picked("m2") }, { alias: "title", value: "x" }] }] };
+    expect(mediaReferences([{ alias: "image", value: picked("m1") }, { alias: "blocks", value: list }])).toEqual([
+      { alias: "image", mediaKey: "m1" },
+      { blockKey: "a", alias: "photo", mediaKey: "m2" },
+    ]);
+  });
+
+  it("finds an unmarked image in a background and in an attribute", () => {
+    markMedia(render(`
+      <section id="hero" style="background-image: url('/media/a/one.jpg')"></section>
+      <div id="lazy" data-src="/media/b/two.jpg?width=400"></div>
+    `), [{ alias: "hero", path: "/media/a/one.jpg" }, { alias: "lazy", path: "/media/b/two.jpg" }]);
+    expect(document.querySelector("#hero")?.getAttribute(MEDIA_ATTRIBUTE)).toBe("hero");
+    expect(document.querySelector("#lazy")?.getAttribute(MEDIA_ATTRIBUTE)).toBe("lazy");
+  });
+
+  it("leaves a template's marker alone but looks inside the field holding the blocks", () => {
+    markMedia(render(`
+      <img data-binbraco-field="image" src="/media/a/one.jpg">
+      <div data-binbraco-field="blocks"><div data-binbraco-block="a"><img src="/media/a/one.jpg"></div></div>
+    `), [{ alias: "image", path: "/media/a/one.jpg" }, { blockKey: "a", alias: "photo", path: "/media/a/one.jpg" }]);
+    expect(marked("image")).toHaveLength(0);
+    expect(marked("photo")).toHaveLength(1);
+  });
+
+  it("keeps a block's image to that block, and clears on request", () => {
+    const fields = [{ blockKey: "a", alias: "first", path: "/media/a/one.jpg" }, { blockKey: "b", alias: "second", path: "/media/a/one.jpg" }];
+    markMedia(render('<div data-binbraco-block="b"><img src="/media/a/one.jpg"></div>'), fields);
+    expect(marked("first")).toHaveLength(0);
+    expect(marked("second")).toHaveLength(1);
+    clearMedia(document);
+    expect(marked("second")).toHaveLength(0);
   });
 });
 

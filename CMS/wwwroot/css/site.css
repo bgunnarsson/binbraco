@@ -214,3 +214,16 @@ img {
   margin: 0;
   white-space: pre-line;
 }
+
+.wide-image--background {
+  position: relative;
+  aspect-ratio: 16 / 7;
+}
+
+.wide-image--background::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-position: center;
+  background-size: cover;
+}
