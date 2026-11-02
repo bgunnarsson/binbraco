@@ -287,6 +287,23 @@ describe("block outline", () => {
     hover(document.querySelector("p")!);
     expect(outline.style.display).toBe("none");
   });
+
+  it("follows the block when something inside the page scrolls", () => {
+    document.documentElement.querySelectorAll("[data-binbraco-outline], [data-binbraco-toolbar]").forEach((old) => old.remove());
+    document.body.innerHTML = '<main><div data-binbraco-block="a"></div></main>';
+    const handlers = { canEditBlock: () => true } as unknown as FrameHandlers;
+    connectFrame({ contentDocument: document } as HTMLIFrameElement, handlers);
+    const outline = document.querySelector<HTMLElement>("[data-binbraco-outline]")!;
+    const block = document.querySelector("[data-binbraco-block]")!;
+    const bounds = vi.spyOn(block, "getBoundingClientRect").mockReturnValue(new DOMRect(10, 300, 100, 50));
+
+    hover(block);
+    expect(outline.style.top).toBe("300px");
+
+    bounds.mockReturnValue(new DOMRect(10, 120, 100, 50));
+    document.querySelector("main")!.dispatchEvent(new Event("scroll"));
+    expect(outline.style.top).toBe("120px");
+  });
 });
 
 describe("dictionary edits", () => {

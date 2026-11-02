@@ -58,7 +58,7 @@ const FRAME_STYLES = `
   [${CHANGE_ATTRIBUTE}="changed"] { outline: 2px solid #c98a00; }
   [${CHANGE_ATTRIBUTE}="moved"] { outline: 2px dashed #7a3fb5; }
   [${OUTLINE_ATTRIBUTE}] {
-    position: absolute;
+    position: fixed;
     z-index: 2147483646;
     display: none;
     box-sizing: border-box;
@@ -66,7 +66,7 @@ const FRAME_STYLES = `
     pointer-events: none;
   }
   [${TOOLBAR_ATTRIBUTE}] {
-    position: absolute;
+    position: fixed;
     z-index: 2147483647;
     display: none;
     transform: translateX(-100%);
@@ -105,7 +105,8 @@ const FRAME_STYLES = `
 /**
  * Lives beside the body, because each refresh morphs the body to match the server's page. The outline
  * is its own element for the same reason, and because the toolbar being outside the block ends the
- * block's own hover.
+ * block's own hover. Both are fixed and follow the block on every scroll, because a page may scroll
+ * inside an element rather than the window.
  */
 function createToolbar(page: Document, handlers: FrameHandlers) {
   const toolbar = page.createElement("div");
@@ -114,11 +115,34 @@ function createToolbar(page: Document, handlers: FrameHandlers) {
   toolbar.setAttribute("aria-label", "Block");
   const outline = page.createElement("div");
   outline.setAttribute(OUTLINE_ATTRIBUTE, "");
+  let block: Element | undefined;
   let blockKey: string | undefined;
 
   const hide = () => {
+    block = undefined;
     toolbar.style.display = "none";
     outline.style.display = "none";
+  };
+
+  const place = () => {
+    if (!block) {
+      return;
+    }
+
+    if (!block.isConnected) {
+      hide();
+      return;
+    }
+
+    const bounds = block.getBoundingClientRect();
+    outline.style.left = `${bounds.left}px`;
+    outline.style.top = `${bounds.top}px`;
+    outline.style.width = `${bounds.width}px`;
+    outline.style.height = `${bounds.height}px`;
+    outline.style.display = "block";
+    toolbar.style.left = `${bounds.right - 8}px`;
+    toolbar.style.top = `${Math.max(bounds.top, 0) + 8}px`;
+    toolbar.style.display = "block";
   };
 
   for (const { action, label, icon } of BLOCK_BUTTONS) {
@@ -143,24 +167,19 @@ function createToolbar(page: Document, handlers: FrameHandlers) {
       return;
     }
 
-    const block = element.closest(`[${BLOCK_ATTRIBUTE}]`);
-    blockKey = block?.getAttribute(BLOCK_ATTRIBUTE) ?? undefined;
-    if (!block || !blockKey || !handlers.canEditBlock(blockKey)) {
+    const hovered = element.closest(`[${BLOCK_ATTRIBUTE}]`);
+    blockKey = hovered?.getAttribute(BLOCK_ATTRIBUTE) ?? undefined;
+    if (!hovered || !blockKey || !handlers.canEditBlock(blockKey)) {
       hide();
       return;
     }
 
-    const { scrollX, scrollY } = page.defaultView!;
-    const bounds = block.getBoundingClientRect();
-    outline.style.left = `${bounds.left + scrollX}px`;
-    outline.style.top = `${bounds.top + scrollY}px`;
-    outline.style.width = `${bounds.width}px`;
-    outline.style.height = `${bounds.height}px`;
-    outline.style.display = "block";
-    toolbar.style.left = `${bounds.right + scrollX - 8}px`;
-    toolbar.style.top = `${Math.max(bounds.top, 0) + scrollY + 8}px`;
-    toolbar.style.display = "block";
+    block = hovered;
+    place();
   });
+
+  page.addEventListener("scroll", place, { capture: true, passive: true });
+  page.defaultView!.addEventListener("resize", place);
 }
 
 function editInPlace(element: HTMLElement, stored: string, target: FrameTarget, handlers: FrameHandlers) {
