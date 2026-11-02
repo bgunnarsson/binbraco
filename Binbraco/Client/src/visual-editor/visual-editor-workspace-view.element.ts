@@ -25,7 +25,7 @@ import {
 import { dictionaryEditSteps, editDictionaryItem } from "./dictionary-edit.js";
 import { EditHistory } from "./edit-history.js";
 import { loadHidden, saveHidden, setTreeHidden, type Side } from "./focus-mode.js";
-import { addBlockAfter, openBlock, revealField } from "./form-navigation.js";
+import { addBlockAfter, addBlockBefore, openBlock, revealField } from "./form-navigation.js";
 import { clearMedia, markMedia, mediaReferences } from "./media-fields.js";
 import { comparePages, type PageChange } from "./page-changes.js";
 import { checkPage, type PageIssue } from "./page-check.js";
@@ -253,14 +253,14 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
       return;
     }
 
-    if (action === "add") {
+    if (action === "add-above" || action === "add-below") {
       if (this._form) {
-        addBlockAfter(this._form, blockKey);
+        (action === "add-above" ? addBlockBefore : addBlockAfter)(this._form, blockKey);
       }
       return;
     }
 
-    const changes: Record<Exclude<BlockAction, "add">, (value: BlockListValue) => BlockListValue> = {
+    const changes: Record<Exclude<BlockAction, "add-above" | "add-below">, (value: BlockListValue) => BlockListValue> = {
       up: (value) => moveBlock(value, blockKey, -1),
       down: (value) => moveBlock(value, blockKey, 1),
       duplicate: (value) => duplicateBlock(value, blockKey),

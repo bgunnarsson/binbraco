@@ -9,10 +9,12 @@ const DICTIONARY_ATTRIBUTE = "data-binbraco-dictionary";
 const CHANGE_ATTRIBUTE = "data-binbraco-change";
 const TOOLBAR_ATTRIBUTE = "data-binbraco-toolbar";
 const OUTLINE_ATTRIBUTE = "data-binbraco-outline";
+const ADD_ATTRIBUTE = "data-binbraco-add";
+const BLOCK_TOOLS = `[${TOOLBAR_ATTRIBUTE}], [${ADD_ATTRIBUTE}]`;
 const TOOLBAR_GAP = 8;
 
 export type FrameTarget = { blockKey?: string; alias?: string };
-export type BlockAction = "up" | "down" | "duplicate" | "add" | "remove";
+export type BlockAction = "up" | "down" | "duplicate" | "add-above" | "add-below" | "remove";
 
 export type FrameHandlers = {
   onSelect(target: FrameTarget): void;
@@ -36,7 +38,6 @@ export type FrameHandlers = {
 const BLOCK_BUTTONS: Array<{ action: BlockAction; label: string; icon: string }> = [
   { action: "up", label: "Move up", icon: "↑" },
   { action: "down", label: "Move down", icon: "↓" },
-  { action: "add", label: "Add a block below", icon: "+" },
   { action: "duplicate", label: "Duplicate", icon: "⧉" },
   { action: "remove", label: "Delete", icon: "×" },
 ];
@@ -85,7 +86,25 @@ const FRAME_STYLES = `
     border: 0;
     cursor: pointer;
   }
+  [${ADD_ATTRIBUTE}] {
+    position: fixed;
+    z-index: 2147483647;
+    display: none;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    color: #fff;
+    font: 18px/1 system-ui, sans-serif;
+    background: #3544b1;
+    border: 0;
+    border-radius: 50%;
+    box-shadow: 0 1px 4px rgb(0 0 0 / 30%);
+    transform: translate(-50%, -50%);
+    cursor: pointer;
+  }
+  [${ADD_ATTRIBUTE}]:hover, [${ADD_ATTRIBUTE}]:focus-visible { background: #1b264f; }
   [${TOOLBAR_ATTRIBUTE}] button:hover, [${TOOLBAR_ATTRIBUTE}] button:focus-visible { background: rgb(255 255 255 / 25%); }
+  [${ADD_ATTRIBUTE}]:hover::after, [${ADD_ATTRIBUTE}]:focus-visible::after,
   [${TOOLBAR_ATTRIBUTE}] button:hover::after, [${TOOLBAR_ATTRIBUTE}] button:focus-visible::after {
     content: attr(data-tooltip);
     position: absolute;
@@ -118,10 +137,32 @@ function createToolbar(page: Document, handlers: FrameHandlers) {
   let block: Element | undefined;
   let blockKey: string | undefined;
 
+  const createButton = (action: BlockAction, label: string, icon: string) => {
+    const button = page.createElement("button");
+    button.type = "button";
+    button.textContent = icon;
+    button.dataset.tooltip = label;
+    button.setAttribute("aria-label", label);
+    button.addEventListener("click", () => {
+      if (blockKey) {
+        handlers.onBlockAction(action, blockKey);
+      }
+      hide();
+    });
+    return button;
+  };
+
+  const addAbove = createButton("add-above", "Add a block above", "+");
+  const addBelow = createButton("add-below", "Add a block below", "+");
+  addAbove.setAttribute(ADD_ATTRIBUTE, "");
+  addBelow.setAttribute(ADD_ATTRIBUTE, "");
+
   const hide = () => {
     block = undefined;
     toolbar.style.display = "none";
     outline.style.display = "none";
+    addAbove.style.display = "none";
+    addBelow.style.display = "none";
   };
 
   const place = () => {
@@ -143,27 +184,24 @@ function createToolbar(page: Document, handlers: FrameHandlers) {
     toolbar.style.left = `${bounds.right - 8}px`;
     toolbar.style.top = `${Math.max(bounds.top, 0) + 8}px`;
     toolbar.style.display = "block";
+
+    const center = bounds.left + bounds.width / 2;
+    addAbove.style.left = `${center}px`;
+    addAbove.style.top = `${bounds.top}px`;
+    addAbove.style.display = "block";
+    addBelow.style.left = `${center}px`;
+    addBelow.style.top = `${bounds.bottom}px`;
+    addBelow.style.display = "block";
   };
 
   for (const { action, label, icon } of BLOCK_BUTTONS) {
-    const button = page.createElement("button");
-    button.type = "button";
-    button.textContent = icon;
-    button.dataset.tooltip = label;
-    button.setAttribute("aria-label", label);
-    button.addEventListener("click", () => {
-      if (blockKey) {
-        handlers.onBlockAction(action, blockKey);
-      }
-      hide();
-    });
-    toolbar.append(button);
+    toolbar.append(createButton(action, label, icon));
   }
-  page.documentElement.append(outline, toolbar);
+  page.documentElement.append(outline, addAbove, addBelow, toolbar);
 
   page.addEventListener("mouseover", (event) => {
     const element = event.target as Element;
-    if (element.closest(`[${TOOLBAR_ATTRIBUTE}]`)) {
+    if (element.closest(BLOCK_TOOLS)) {
       return;
     }
 
@@ -234,7 +272,7 @@ export function connectFrame(frame: HTMLIFrameElement, handlers: FrameHandlers) 
     "click",
     (event) => {
       const element = event.target as HTMLElement;
-      if (element.closest(`[${TOOLBAR_ATTRIBUTE}], [contenteditable]`)) {
+      if (element.closest(`${BLOCK_TOOLS}, [contenteditable]`)) {
         return;
       }
 

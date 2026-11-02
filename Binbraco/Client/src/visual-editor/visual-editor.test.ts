@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { blockField, changedTexts, duplicateBlock, editableMarkup, findBlock, moveBlock, removeBlock, setBlockField, type BlockListValue } from "./block-values.js";
 import { editDictionaryItem, type DictionaryEditSteps } from "./dictionary-edit.js";
 import { EditHistory } from "./edit-history.js";
+import { addBlockAfter, addBlockBefore } from "./form-navigation.js";
 import { MEDIA_ATTRIBUTE, clearMedia, markMedia, mediaReferences } from "./media-fields.js";
 import { comparePages } from "./page-changes.js";
 import { checkPage } from "./page-check.js";
@@ -288,8 +289,36 @@ describe("block outline", () => {
     expect(outline.style.display).toBe("none");
   });
 
+  it("offers a + on the block's top and bottom borders that keeps the outline and reports its side", () => {
+    document.documentElement.querySelectorAll("[data-binbraco-outline], [data-binbraco-add], [data-binbraco-toolbar]").forEach((old) => old.remove());
+    document.body.innerHTML = '<div data-binbraco-block="a"></div>';
+    const handlers = { canEditBlock: () => true, onBlockAction: vi.fn() } as unknown as FrameHandlers;
+    connectFrame({ contentDocument: document } as HTMLIFrameElement, handlers);
+    const outline = document.querySelector<HTMLElement>("[data-binbraco-outline]")!;
+    const block = document.querySelector("[data-binbraco-block]")!;
+    vi.spyOn(block, "getBoundingClientRect").mockReturnValue(new DOMRect(10, 300, 100, 50));
+    const [above, below] = document.querySelectorAll<HTMLElement>("[data-binbraco-add]");
+    const stop = (event: Event) => event.stopPropagation();
+    above!.addEventListener("click", stop);
+    below!.addEventListener("click", stop);
+
+    hover(block);
+    expect([above!.style.left, above!.style.top]).toEqual(["60px", "300px"]);
+    expect([below!.style.left, below!.style.top]).toEqual(["60px", "350px"]);
+
+    hover(above!);
+    expect(outline.style.display).toBe("block");
+
+    above!.click();
+    expect(handlers.onBlockAction).toHaveBeenLastCalledWith("add-above", "a");
+
+    hover(block);
+    below!.click();
+    expect(handlers.onBlockAction).toHaveBeenLastCalledWith("add-below", "a");
+  });
+
   it("follows the block when something inside the page scrolls", () => {
-    document.documentElement.querySelectorAll("[data-binbraco-outline], [data-binbraco-toolbar]").forEach((old) => old.remove());
+    document.documentElement.querySelectorAll("[data-binbraco-outline], [data-binbraco-add], [data-binbraco-toolbar]").forEach((old) => old.remove());
     document.body.innerHTML = '<main><div data-binbraco-block="a"></div></main>';
     const handlers = { canEditBlock: () => true } as unknown as FrameHandlers;
     connectFrame({ contentDocument: document } as HTMLIFrameElement, handlers);
@@ -303,6 +332,38 @@ describe("block outline", () => {
     bounds.mockReturnValue(new DOMRect(10, 120, 100, 50));
     document.querySelector("main")!.dispatchEvent(new Event("scroll"));
     expect(outline.style.top).toBe("120px");
+  });
+});
+
+describe("adding a block from the page", () => {
+  const form = () => {
+    const root = document.createElement("div");
+    root.innerHTML = `
+      <uui-button-inline-create id="before-a"><button></button></uui-button-inline-create>
+      <umb-block-list-entry id="a"></umb-block-list-entry>
+      <uui-button-inline-create id="before-b"><button></button></uui-button-inline-create>
+      <umb-block-list-entry id="b"></umb-block-list-entry>`;
+    for (const key of ["a", "b"]) {
+      (root.querySelector(`#${key}`) as HTMLElement & { contentKey: string }).contentKey = key;
+    }
+    return root;
+  };
+
+  const clicked = (root: HTMLElement) => {
+    const ids: Array<string> = [];
+    root.addEventListener("click", (event) => ids.push((event.target as Element).parentElement!.id));
+    return ids;
+  };
+
+  it("uses the inline button on the chosen side of the block", () => {
+    const root = form();
+    const ids = clicked(root);
+
+    addBlockBefore(root, "b");
+    addBlockAfter(root, "a");
+    addBlockBefore(root, "a");
+
+    expect(ids).toEqual(["before-b", "before-b", "before-a"]);
   });
 });
 

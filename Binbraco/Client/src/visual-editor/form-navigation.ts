@@ -67,6 +67,12 @@ export function openBlock(form: HTMLElement, blockKey: string, alias?: string) {
   consumer.hostConnected();
 }
 
+/** Opens Umbraco's block catalogue to insert directly above a block: its inline button sits before each entry. */
+export function addBlockBefore(form: HTMLElement, blockKey: string) {
+  const button = findEntry(form, blockKey)?.previousElementSibling;
+  clickCreateButton(button?.localName === "uui-button-inline-create" ? button : undefined);
+}
+
 /** Opens Umbraco's block catalogue to insert directly below a block. */
 export function addBlockAfter(form: HTMLElement, blockKey: string) {
   const entry = findEntry(form, blockKey);
@@ -74,6 +80,10 @@ export function addBlockAfter(form: HTMLElement, blockKey: string) {
   const button = next?.localName === "uui-button-inline-create"
     ? next
     : entry?.parentNode && findDeep(entry.parentNode, (element) => element.matches('uui-button[look="placeholder"]'));
+  clickCreateButton(button);
+}
+
+function clickCreateButton(button?: Element | null) {
   const link = button && findDeep((button as HTMLElement).shadowRoot ?? button, (element) => element.matches("a, button"));
   (link as HTMLElement | undefined)?.click();
   narrowModal();
