@@ -1,0 +1,14 @@
+{
+  "id": "Binbraco",
+  "name": "Binbraco",
+  "version": "0.0.0",
+  "allowTelemetry": true,
+  "extensions": [
+    {
+      "name": "Binbraco Bundle",
+      "alias": "Binbraco.Bundle",
+      "type": "bundle",
+      "js": "/App_Plugins/Binbraco/binbraco.js"
+    }
+  ]
+}

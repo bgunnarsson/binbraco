@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="Binbraco/Binbraco.csproj" />
+  <Project Path="CMS/CMS.csproj" />
+</Solution>
