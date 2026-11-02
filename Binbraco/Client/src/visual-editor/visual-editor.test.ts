@@ -6,7 +6,7 @@ import { EditHistory } from "./edit-history.js";
 import { MEDIA_ATTRIBUTE, clearMedia, markMedia, mediaReferences } from "./media-fields.js";
 import { comparePages } from "./page-changes.js";
 import { checkPage } from "./page-check.js";
-import { connectFrame, type FrameHandlers } from "./preview-frame.js";
+import { connectFrame, placeToolbar, type FrameHandlers } from "./preview-frame.js";
 
 vi.mock("@umbraco-cms/backoffice/id", () => {
   let id = 0;
@@ -244,6 +244,28 @@ describe("rich text on the page", () => {
     expect(editableMarkup({ markup: "<p>Text</p>" })).toBe("<p>Text</p>");
     expect(editableMarkup({ markup: '<umb-rte-block data-content-key="a"></umb-rte-block>' })).toBeUndefined();
     expect(editableMarkup("<p>Text</p>")).toBeUndefined();
+  });
+});
+
+describe("rich text toolbar position", () => {
+  const frame = { top: 100, bottom: 700, left: 20, right: 820 };
+  const toolbar = { width: 300, height: 50 };
+  const target = (top: number, bottom: number, left = 40, right = 400) => ({ top, bottom, left, right });
+
+  it("sits directly above the text, in the frame's place on the page", () => {
+    expect(placeToolbar(target(200, 300), frame, toolbar)).toEqual({ top: 242, left: 60 });
+  });
+
+  it("goes below the text when there is no room above", () => {
+    expect(placeToolbar(target(10, 120), frame, toolbar).top).toBe(228);
+  });
+
+  it("stays in the frame when the text is taller than the frame", () => {
+    expect(placeToolbar(target(-400, 1200), frame, toolbar).top).toBe(642);
+  });
+
+  it("does not run off the frame's right edge", () => {
+    expect(placeToolbar(target(200, 300, 700, 800), frame, toolbar).left).toBe(512);
   });
 });
 

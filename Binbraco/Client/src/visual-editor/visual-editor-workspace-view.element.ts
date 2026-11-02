@@ -36,6 +36,7 @@ import {
   fetchPage,
   markChanges,
   patchText,
+  placeToolbar,
   refreshFrame,
   showElement,
   type BlockAction,
@@ -60,6 +61,7 @@ type RichTextEdit = {
   editor: Editor;
   configuration: RichTextConfiguration;
   onKeydown(event: KeyboardEvent): void;
+  resizes: ResizeObserver;
 };
 
 const CHANGE_LABELS: Record<PageChange["kind"], string> = {
@@ -472,9 +474,42 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
 
     element.addEventListener("keydown", onKeydown);
     this.#richTextContext.setEditor(editor);
-    this._richText = { target, element, original, editor, configuration, onKeydown };
+    const resizes = new ResizeObserver(this.#placeRichTextToolbar);
+    resizes.observe(element);
+    resizes.observe(this.#frame()!);
+    element.ownerDocument.defaultView?.addEventListener("scroll", this.#placeRichTextToolbar);
+    this._richText = { target, element, original, editor, configuration, onKeydown, resizes };
     editor.commands.focus();
+
+    await this.updateComplete;
+    this.#placeRichTextToolbar();
   }
+
+  /** The toolbar's elements only exist in this window, so it floats over the frame instead of going in it. */
+  #placeRichTextToolbar = () => {
+    const toolbar = this.shadowRoot?.querySelector<HTMLElement>(".rich-text-toolbar");
+    const frame = this.#frame();
+    const preview = this.shadowRoot?.querySelector(".preview");
+    if (!toolbar || !frame || !preview || !this._richText) {
+      return;
+    }
+
+    const origin = preview.getBoundingClientRect();
+    const bounds = frame.getBoundingClientRect();
+    const { top, left } = placeToolbar(
+      this._richText.element.getBoundingClientRect(),
+      {
+        top: bounds.top - origin.top,
+        bottom: bounds.bottom - origin.top,
+        left: bounds.left - origin.left,
+        right: bounds.right - origin.left,
+      },
+      { width: toolbar.offsetWidth, height: toolbar.offsetHeight },
+    );
+
+    toolbar.style.top = `${top}px`;
+    toolbar.style.left = `${left}px`;
+  };
 
   /** The text is in another window, and clicking a button here would take the keyboard away from it. */
   #keepEditorFocus = (event: MouseEvent) => {
@@ -496,6 +531,8 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
 
     const markup = edit.editor.getHTML();
     edit.editor.destroy();
+    edit.resizes.disconnect();
+    edit.element.ownerDocument.defaultView?.removeEventListener("scroll", this.#placeRichTextToolbar);
     edit.element.removeEventListener("keydown", edit.onKeydown);
     edit.element.removeAttribute("contenteditable");
     edit.element.innerHTML = markup;
@@ -656,6 +693,7 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
     }
 
     .preview {
+      position: relative;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -675,16 +713,23 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
     }
 
     .rich-text-toolbar {
+      position: absolute;
+      z-index: 1;
       display: flex;
-      flex: none;
       gap: var(--uui-size-space-3);
       align-items: center;
-      width: 100%;
+      width: max-content;
+      max-width: calc(100% - 2 * var(--uui-size-space-3) - 16px);
+      padding: var(--uui-size-space-1) var(--uui-size-space-3) var(--uui-size-space-1) 0;
+      background: var(--uui-color-surface);
+      border-radius: var(--uui-border-radius);
+      box-shadow: var(--uui-shadow-depth-3);
     }
 
     .rich-text-toolbar umb-tiptap-toolbar {
       flex: 1;
       min-width: 0;
+      border: 0;
       border-radius: var(--uui-border-radius);
     }
 

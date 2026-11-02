@@ -9,6 +9,7 @@ const DICTIONARY_ATTRIBUTE = "data-binbraco-dictionary";
 const CHANGE_ATTRIBUTE = "data-binbraco-change";
 const TOOLBAR_ATTRIBUTE = "data-binbraco-toolbar";
 const OUTLINE_ATTRIBUTE = "data-binbraco-outline";
+const TOOLBAR_GAP = 8;
 
 export type FrameTarget = { blockKey?: string; alias?: string };
 export type BlockAction = "up" | "down" | "duplicate" | "add" | "remove";
@@ -317,6 +318,22 @@ export function clearChanges(page: Document) {
   for (const element of page.querySelectorAll(`[${CHANGE_ATTRIBUTE}]`)) {
     element.removeAttribute(CHANGE_ATTRIBUTE);
   }
+}
+
+type Box = { top: number; bottom: number; left: number; right: number };
+
+/**
+ * Where a toolbar outside the frame goes to sit above something in it, or below when there is no room
+ * above. `target` is relative to the frame, as an element in it reports; the result shares `frame`'s origin.
+ */
+export function placeToolbar(target: Box, frame: Box, toolbar: { width: number; height: number }) {
+  const above = frame.top + target.top - toolbar.height - TOOLBAR_GAP;
+  const below = frame.top + target.bottom + TOOLBAR_GAP;
+  const lowest = frame.bottom - toolbar.height - TOOLBAR_GAP;
+  const top = above >= frame.top + TOOLBAR_GAP ? above : Math.min(below, lowest);
+  const left = Math.min(frame.left + target.left, frame.right - toolbar.width - TOOLBAR_GAP);
+
+  return { top: Math.max(top, frame.top + TOOLBAR_GAP), left: Math.max(left, frame.left + TOOLBAR_GAP) };
 }
 
 export function showElement(element: Element) {
