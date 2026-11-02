@@ -606,11 +606,11 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
               <uui-icon name="icon-redo"></uui-icon>
             </uui-button>
           </div>
-          <div class="toolbar-group">
+          <div class="toolbar-group devices">
             ${DEVICES.map((device) => html`
               <uui-button
                 compact
-                look=${device.width === this._deviceWidth ? "primary" : "secondary"}
+                look=${device.width === this._deviceWidth ? "primary" : "default"}
                 label=${device.label}
                 @click=${() => (this._deviceWidth = device.width)}>
                 <uui-icon name=${device.icon}></uui-icon>
@@ -759,6 +759,14 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
     .toolbar-group {
       display: flex;
       gap: var(--uui-size-space-1);
+    }
+
+    .devices {
+      gap: 0;
+      padding: 2px;
+      background: var(--uui-color-border);
+      border-radius: 999px;
+      --uui-button-border-radius: 999px;
     }
 
     .rich-text-toolbar {
