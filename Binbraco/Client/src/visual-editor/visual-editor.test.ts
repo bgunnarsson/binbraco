@@ -367,6 +367,34 @@ describe("adding a block from the page", () => {
   });
 });
 
+describe("clicks on the page outside anything editable", () => {
+  const click = (element: Element) => {
+    const event = new MouseEvent("click", { bubbles: true, cancelable: true });
+    element.dispatchEvent(event);
+    return event;
+  };
+
+  it("reach the page's own menus, while links still cannot leave the page", () => {
+    const frame = page('<nav><button id="menu"></button><a id="link" href="/services"></a></nav><div data-binbraco-field="title"></div>');
+    const handlers = { onSelect: vi.fn(), onOutsideClick: vi.fn(), storedText: () => undefined, storedMarkup: () => undefined } as unknown as FrameHandlers;
+    connectFrame({ contentDocument: frame } as HTMLIFrameElement, handlers);
+    frame.documentElement.addEventListener("click", (event) => event.stopPropagation());
+    const opened = vi.fn();
+    frame.querySelector("#menu")!.addEventListener("click", opened);
+    const followed = vi.fn();
+    frame.querySelector("#link")!.addEventListener("click", followed);
+
+    expect(click(frame.querySelector("#menu")!).defaultPrevented).toBe(false);
+    expect(opened).toHaveBeenCalled();
+    expect(click(frame.querySelector("#link")!).defaultPrevented).toBe(true);
+    expect(followed).toHaveBeenCalled();
+    expect(handlers.onSelect).not.toHaveBeenCalled();
+
+    click(frame.querySelector("[data-binbraco-field]")!);
+    expect(handlers.onSelect).toHaveBeenCalled();
+  });
+});
+
 describe("dictionary edits", () => {
   const steps = (overrides: Partial<DictionaryEditSteps> = {}): DictionaryEditSteps => ({
     find: vi.fn(async () => "id"),

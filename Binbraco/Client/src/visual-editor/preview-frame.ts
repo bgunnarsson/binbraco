@@ -276,17 +276,26 @@ export function connectFrame(frame: HTMLIFrameElement, handlers: FrameHandlers) 
         return;
       }
 
-      event.preventDefault();
-      event.stopPropagation();
+      const dictionaryKey = element.closest(`[${DICTIONARY_ATTRIBUTE}]`)?.getAttribute(DICTIONARY_ATTRIBUTE);
+      const target = findTarget(element);
       handlers.onOutsideClick();
 
-      const dictionaryKey = element.closest(`[${DICTIONARY_ATTRIBUTE}]`)?.getAttribute(DICTIONARY_ATTRIBUTE);
+      // Nothing here to edit, so the page's own menus and dropdowns get the click. Only leaving the page is stopped.
+      if (!dictionaryKey && !target.blockKey && !target.alias) {
+        if (element.closest("a[href], form button, input[type=submit], input[type=image]")) {
+          event.preventDefault();
+        }
+        return;
+      }
+
+      event.preventDefault();
+      event.stopPropagation();
+
       if (dictionaryKey) {
         handlers.onDictionary(dictionaryKey);
         return;
       }
 
-      const target = findTarget(element);
       const stored = handlers.storedText(target);
       const markup = handlers.storedMarkup(target);
       const field = element.closest<HTMLElement>(`[${FIELD_ATTRIBUTE}]`);
