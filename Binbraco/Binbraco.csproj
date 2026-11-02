@@ -13,7 +13,7 @@
     <Version>0.1.0</Version>
     <Authors>B. Gunnarsson</Authors>
     <Description>Visual editor for the Umbraco backoffice</Description>
-    <PackageTags>umbraco-marketplace umbraco</PackageTags>
+    <PackageTags>umbraco</PackageTags>
   </PropertyGroup>
 
 
