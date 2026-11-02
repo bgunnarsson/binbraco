@@ -19,7 +19,7 @@ What the Visual tab does not do yet, most significant first.
   their temporary files into media, so the session keeps the stored value.
 
 - **Found images have limits.** An image used by two fields in one scope opens the first field.
-  A block's image needs `bb-block` around it, nested blocks' images are not found, and neither are
+  A block's image needs the block's root to be `<bb-block>`, nested blocks' images are not found, and neither are
   images from image croppers or upload fields. A swapped image set in a stylesheet file does not
   show in Changes.
 
@@ -53,14 +53,14 @@ Compared with its README, changelog and docs on 2026-11-02, not by running it.
   description, each jumping to the element.
 - **Visual as the default tab** for everyone, not a per-user profile setting.
 - **Images and other values shown only in attributes or CSS can be clicked,** because a template
-  can mark any element with `bb-field`.
+  can mark any element with `<bb-field as="...">`.
 - **Picked images are found without a marker,** in attributes, in the image a `<picture>` chose,
   and in backgrounds on an element or its `::before` and `::after`, including from stylesheets.
-  `bb-field` still wins where a template sets it.
+  `<bb-field>` still wins where a template sets it.
 
 **Only Arjo has:**
 
-- **No template changes.** Binbraco needs `bb-field` and `bb-block` in every template, which is its
+- **No template changes.** Binbraco needs `<bb-field>` and `<bb-block>` in every template, which is its
   biggest adoption cost.
 - Block Grid and Single Block, drag and drop, and copy and paste
 - Rich text in place, validation on the page, and keyboard navigation

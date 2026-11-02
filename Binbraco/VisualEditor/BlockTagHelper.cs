@@ -4,23 +4,14 @@ using Microsoft.AspNetCore.Razor.TagHelpers;
 namespace Binbraco.VisualEditor;
 
 /// <summary>
-/// Wraps a rendered block, so clicking it in the visual editor opens that block. Outside the visual
-/// editor only its content is written, so the public site's markup is unchanged.
+/// The root element of a rendered block, so clicking it in the visual editor opens that block.
 /// </summary>
 [HtmlTargetElement("bb-block")]
-public sealed class BlockTagHelper(IHttpContextAccessor httpContextAccessor) : TagHelper
+public sealed class BlockTagHelper(IHttpContextAccessor httpContextAccessor) : MarkerTagHelper(httpContextAccessor)
 {
     public Guid Key { get; set; }
 
-    public override void Process(TagHelperContext context, TagHelperOutput output)
-    {
-        if (httpContextAccessor.HttpContext?.Items.ContainsKey(Constants.VisualEditorRequestItem) != true)
-        {
-            output.TagName = null;
-            return;
-        }
+    protected override string MarkerName => "data-binbraco-block";
 
-        output.TagName = "div";
-        output.Attributes.SetAttribute("data-binbraco-block", Key);
-    }
+    protected override object MarkerValue => Key;
 }

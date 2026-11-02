@@ -1,8 +1,8 @@
 @inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage<Umbraco.Cms.Core.Models.Blocks.BlockListItem<ContentModels.ImageBlock>>
-<figure class="figure">
+<bb-block key="Model.ContentKey" as="figure" class="figure">
     <style>
         .image-block-@(Model.ContentKey)::before { background-image: url("@Model.Content.Image?.Url()"); }
     </style>
     <div class="wide-image wide-image--background image-block-@(Model.ContentKey)"></div>
-    <figcaption bb-field="caption">@Model.Content.Caption</figcaption>
-</figure>
+    <bb-field alias="caption" as="figcaption">@Model.Content.Caption</bb-field>
+</bb-block>

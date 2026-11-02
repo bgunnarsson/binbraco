@@ -5,7 +5,7 @@
         .OfType<ContentModels.Project>()
         .Take(3);
 }
-<section class="section">
-    <h2 bb-field="heading">@Model.Content.Heading</h2>
+<bb-block key="Model.ContentKey" as="section" class="section">
+    <bb-field alias="heading" as="h2">@Model.Content.Heading</bb-field>
     @await Html.PartialAsync("~/Views/Partials/projectGrid.cshtml", projects)
-</section>
+</bb-block>

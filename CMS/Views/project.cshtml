@@ -5,15 +5,15 @@
 <article>
     <section class="section">
         <h1>@Model.Name</h1>
-        <p class="lead" bb-field="summary">@Model.Summary</p>
+        <bb-field alias="summary" as="p" class="lead">@Model.Summary</bb-field>
         <dl class="facts">
-            <div bb-field="location"><dt>Location</dt><dd>@Model.Location</dd></div>
-            <div bb-field="year"><dt>Completed</dt><dd>@Model.Year</dd></div>
-            <div bb-field="sector"><dt>Sector</dt><dd>@Model.Sector</dd></div>
+            <bb-field alias="location"><dt>Location</dt><dd>@Model.Location</dd></bb-field>
+            <bb-field alias="year"><dt>Completed</dt><dd>@Model.Year</dd></bb-field>
+            <bb-field alias="sector"><dt>Sector</dt><dd>@Model.Sector</dd></bb-field>
         </dl>
     </section>
-    <img class="wide-image" bb-field="image" src="@Model.Image?.Url()" alt="" />
-    <div bb-field="blocks">
+    <bb-field alias="image" as="img" class="wide-image" src="@Model.Image?.Url()" alt="" />
+    <bb-field alias="blocks">
         @await Html.GetBlockListHtmlAsync(Model.Blocks)
-    </div>
+    </bb-field>
 </article>

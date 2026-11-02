@@ -1,8 +1,8 @@
 @inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage<Umbraco.Cms.Core.Models.Blocks.BlockListItem<ContentModels.TextBlock>>
-<section class="section section--text">
+<bb-block key="Model.ContentKey" as="section" class="section section--text">
     @if (!string.IsNullOrEmpty(Model.Content.Heading))
     {
-        <h2 bb-field="heading">@Model.Content.Heading</h2>
+        <bb-field alias="heading" as="h2">@Model.Content.Heading</bb-field>
     }
-    <div bb-field="body">@Model.Content.Body</div>
-</section>
+    <bb-field alias="body">@Model.Content.Body</bb-field>
+</bb-block>

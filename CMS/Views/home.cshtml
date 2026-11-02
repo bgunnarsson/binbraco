@@ -2,6 +2,6 @@
 @{
     Layout = "master.cshtml";
 }
-<div bb-field="blocks">
+<bb-field alias="blocks">
     @await Html.GetBlockListHtmlAsync(Model.Blocks)
-</div>
+</bb-field>

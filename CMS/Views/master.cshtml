@@ -16,7 +16,7 @@
 </head>
 <body>
     <header class="site-header">
-        <a class="site-header__name" href="@home?.Url()" bb-field="siteName">@home?.SiteName</a>
+        <bb-field alias="siteName" as="a" class="site-header__name" href="@home?.Url()">@home?.SiteName</bb-field>
         <nav class="site-header__nav">
             @foreach (IPublishedContent item in home?.Children() ?? [])
             {
@@ -28,8 +28,8 @@
         @RenderBody()
     </main>
     <footer class="site-footer">
-        <p bb-field="address">@home?.Address</p>
-        <a bb-field="email" href="mailto:@home?.Email">@home?.Email</a>
+        <bb-field alias="address" as="p">@home?.Address</bb-field>
+        <bb-field alias="email" as="a" href="mailto:@home?.Email">@home?.Email</bb-field>
     </footer>
 </body>
 </html>

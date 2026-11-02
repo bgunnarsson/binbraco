@@ -3,7 +3,7 @@
     Layout = "master.cshtml";
 }
 <section class="section">
-    <h1 bb-field="heading">@Model.Heading</h1>
-    <p class="lead" bb-field="intro">@Model.Intro</p>
+    <bb-field alias="heading" as="h1">@Model.Heading</bb-field>
+    <bb-field alias="intro" as="p" class="lead">@Model.Intro</bb-field>
     @await Html.PartialAsync("~/Views/Partials/projectGrid.cshtml", Model.Children<ContentModels.Project>())
 </section>
