@@ -4,7 +4,7 @@ export const manifests: Array<UmbExtensionManifest> = [
     alias: "Binbraco.WorkspaceView.VisualEditor",
     name: "Binbraco Visual Editor Workspace View",
     element: () => import("./visual-editor-workspace-view.element.js"),
-    weight: 150,
+    weight: 250,
     meta: {
       label: "Visual",
       pathname: "visual",
