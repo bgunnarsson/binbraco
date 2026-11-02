@@ -393,6 +393,17 @@ describe("dictionary edits", () => {
     expect(declined.open).not.toHaveBeenCalled();
   });
 
+  it("goes straight to the dialog once the warning is dismissed", async () => {
+    localStorage.setItem("binbraco.visualEditor.dictionaryWarningDismissed", "true");
+    const dismissed = steps();
+
+    expect(await editDictionaryItem("key", dismissed)).toBe("saved");
+    expect(dismissed.warn).not.toHaveBeenCalled();
+    expect(dismissed.open).toHaveBeenCalledWith("id");
+
+    localStorage.removeItem("binbraco.visualEditor.dictionaryWarningDismissed");
+  });
+
   it("does not warn about an item the editor cannot reach", async () => {
     const missing = steps({ find: async () => undefined });
 

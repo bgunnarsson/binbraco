@@ -5,6 +5,8 @@ import { umbConfirmModal, umbOpenModal } from "@umbraco-cms/backoffice/modal";
 import { tryExecute } from "@umbraco-cms/backoffice/resources";
 import { BINBRACO_DICTIONARY_MODAL } from "./dictionary-modal.token.js";
 
+const WARNING_DISMISSED = "binbraco.visualEditor.dictionaryWarningDismissed";
+
 export type DictionaryEditSteps = {
   find(key: string): Promise<string | undefined>;
   warn(key: string): Promise<boolean>;
@@ -13,14 +15,17 @@ export type DictionaryEditSteps = {
 
 export type DictionaryEditResult = "saved" | "cancelled" | "unavailable";
 
-/** The dialog opens only after the warning is accepted: a dictionary save has no draft to fall back on. */
+/**
+ * The dialog opens only after the warning is accepted: a dictionary save has no draft to fall back on.
+ * An editor who dismissed the warning for good still has the dialog's own "Save to the live site".
+ */
 export async function editDictionaryItem(key: string, { find, warn, open }: DictionaryEditSteps): Promise<DictionaryEditResult> {
   const unique = await find(key);
   if (!unique) {
     return "unavailable";
   }
 
-  if (!(await warn(key))) {
+  if (localStorage.getItem(WARNING_DISMISSED) !== "true" && !(await warn(key))) {
     return "cancelled";
   }
 
@@ -38,6 +43,8 @@ export function dictionaryEditSteps(host: UmbControllerHost): DictionaryEditStep
     },
 
     warn(key) {
+      let dismissed = false;
+
       return umbConfirmModal(host, {
         headline: "This text is shared across the whole site",
         content: html`
@@ -46,11 +53,19 @@ export function dictionaryEditSteps(host: UmbControllerHost): DictionaryEditStep
             Saving changes it on every page that uses it, on the live site, straight away. It is not part of this page's
             draft, so Publish and Undo do not apply to it.
           </p>
+          <uui-checkbox
+            label="Don't ask again"
+            @change=${(event: Event) => (dismissed = (event.target as HTMLInputElement).checked)}></uui-checkbox>
         `,
         color: "warning",
         confirmLabel: "Continue",
       }).then(
-        () => true,
+        () => {
+          if (dismissed) {
+            localStorage.setItem(WARNING_DISMISSED, "true");
+          }
+          return true;
+        },
         () => false,
       );
     },
