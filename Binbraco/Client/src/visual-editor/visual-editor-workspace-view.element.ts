@@ -8,6 +8,7 @@ import { UmbMediaUrlRepository } from "@umbraco-cms/backoffice/media";
 import { UMB_PROPERTY_DATASET_CONTEXT } from "@umbraco-cms/backoffice/property";
 import type { ManifestWorkspaceView } from "@umbraco-cms/backoffice/workspace";
 import { UmbVariantId } from "@umbraco-cms/backoffice/variant";
+import { UmbTiptapRteContext, type Editor } from "@umbraco-cms/backoffice/tiptap";
 import { postVisualEditorSessions } from "../api/sdk.gen.js";
 import {
   blockField,
@@ -28,6 +29,7 @@ import { addBlockAfter, openBlock, revealField } from "./form-navigation.js";
 import { clearMedia, markMedia, mediaReferences } from "./media-fields.js";
 import { comparePages, type PageChange } from "./page-changes.js";
 import { checkPage, type PageIssue } from "./page-check.js";
+import { createRichTextEditor, findBlockDataType, loadRichTextConfiguration, type RichTextConfiguration } from "./rich-text-editor.js";
 import {
   clearChanges,
   connectFrame,
@@ -51,6 +53,14 @@ const DEVICES = [
 
 type DocumentValue = { alias: string; culture?: string | null; segment?: string | null; value?: unknown };
 type Panel = "changes" | "check";
+type RichTextEdit = {
+  target: FrameTarget;
+  element: HTMLElement;
+  original: string;
+  editor: Editor;
+  configuration: RichTextConfiguration;
+  onKeydown(event: KeyboardEvent): void;
+};
 
 const CHANGE_LABELS: Record<PageChange["kind"], string> = {
   added: "Added",
@@ -72,6 +82,7 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
   #publishedUrl?: string | null;
   #mediaUrls = new UmbMediaUrlRepository(this);
   #mediaPaths = new Map<string, string>();
+  #richTextContext = new UmbTiptapRteContext(this);
 
   @state() private _form?: HTMLElement;
   @state() private _frameUrl?: string;
@@ -84,6 +95,7 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
   @state() private _changes: Array<PageChange> = [];
   @state() private _canUndo = false;
   @state() private _canRedo = false;
+  @state() private _richText?: RichTextEdit;
 
   constructor() {
     super();
@@ -119,6 +131,7 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
     super.disconnectedCallback();
     setTreeHidden(false);
     this.#destroyForm();
+    this.#endRichText();
     window.clearTimeout(this.#refreshTimer);
     this.#refreshAbort?.abort();
   }
@@ -385,6 +398,8 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
   #onFrameLoad(event: Event) {
     connectFrame(event.target as HTMLIFrameElement, {
       onSelect: (target) => this.#selectTarget(target),
+      onRichText: (target, element, markup) => this.#editRichText(target, element, markup),
+      onOutsideClick: () => this.#endRichText(),
       onDictionary: (key) => this.#editDictionary(key),
       storedText: (target) => this.#storedText(target),
       storedMarkup: (target) => editableMarkup(this.#storedValue(target)),
@@ -418,6 +433,75 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
       }
       revealField(this._form, alias);
     }
+  }
+
+  async #richTextConfiguration({ blockKey, alias }: FrameTarget) {
+    const block = blockKey ? findBlock(this.#visibleValues(), blockKey) : undefined;
+    const contentTypeKey = block?.value.contentData.find((data) => data.key === blockKey)?.contentTypeKey;
+    const dataType = contentTypeKey
+      ? await findBlockDataType(this, contentTypeKey, alias!)
+      : (await this.#workspace?.structure.getPropertyStructureByAlias(alias!))?.dataType.unique;
+
+    return dataType ? loadRichTextConfiguration(this, dataType) : undefined;
+  }
+
+  /**
+   * Edits the stored markup, not the rendered page: rendering resolves links to real URLs, and those
+   * must not be written back. The attribute goes on first so a refresh cannot replace the element.
+   */
+  async #editRichText(target: FrameTarget, element: HTMLElement, original: string) {
+    element.setAttribute("contenteditable", "true");
+    await this.updateComplete;
+
+    const configuration = await this.#richTextConfiguration(target);
+    if (!configuration) {
+      element.removeAttribute("contenteditable");
+      this.#selectTarget(target);
+      return;
+    }
+
+    const editor = await createRichTextEditor(this, element, original, configuration, (markup) => this.#setText(target, markup));
+    const onKeydown = (event: KeyboardEvent) => {
+      event.stopPropagation();
+      if (event.key === "Escape") {
+        this.#setText(target, original);
+        editor.commands.setContent(original, { emitUpdate: false });
+        this.#endRichText();
+      }
+    };
+
+    element.addEventListener("keydown", onKeydown);
+    this.#richTextContext.setEditor(editor);
+    this._richText = { target, element, original, editor, configuration, onKeydown };
+    editor.commands.focus();
+  }
+
+  /** The text is in another window, and clicking a button here would take the keyboard away from it. */
+  #keepEditorFocus = (event: MouseEvent) => {
+    event.preventDefault();
+  };
+
+  /** Tiptap focuses its element, but that does not move the keyboard back into the frame's window. */
+  #returnFocus = () => {
+    this.#frame()?.contentWindow?.focus();
+    this._richText?.editor.commands.focus();
+  };
+
+  /** The element goes back to plain markup until the refresh this schedules renders it properly. */
+  #endRichText() {
+    const edit = this._richText;
+    if (!edit) {
+      return;
+    }
+
+    const markup = edit.editor.getHTML();
+    edit.editor.destroy();
+    edit.element.removeEventListener("keydown", edit.onKeydown);
+    edit.element.removeAttribute("contenteditable");
+    edit.element.innerHTML = markup;
+    this.#richTextContext.setEditor(undefined);
+    this._richText = undefined;
+    this.#scheduleRefresh();
   }
 
   async #editDictionary(key: string) {
@@ -520,6 +604,18 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
             </uui-button>
           </uui-button-group>
         </div>
+        ${this._richText
+          ? html`<div
+              class="rich-text-toolbar"
+              @mousedown=${this.#keepEditorFocus}
+              @click=${this.#returnFocus}>
+              <umb-tiptap-toolbar
+                .toolbar=${this._richText.configuration.getValueByAlias("toolbar") ?? [[[]]]}
+                .editor=${this._richText.editor}
+                .configuration=${this._richText.configuration}></umb-tiptap-toolbar>
+              <uui-button look="primary" label="Done" @click=${() => this.#endRichText()}></uui-button>
+            </div>`
+          : nothing}
         ${this._panel
           ? html`<div class="panel">${this._panel === "changes" ? this.#renderChanges() : this.#renderCheck()}</div>`
           : nothing}
@@ -576,6 +672,20 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
       justify-content: space-between;
       gap: var(--uui-size-space-3);
       width: 100%;
+    }
+
+    .rich-text-toolbar {
+      display: flex;
+      flex: none;
+      gap: var(--uui-size-space-3);
+      align-items: center;
+      width: 100%;
+    }
+
+    .rich-text-toolbar umb-tiptap-toolbar {
+      flex: 1;
+      min-width: 0;
+      border-radius: var(--uui-border-radius);
     }
 
     .panel {

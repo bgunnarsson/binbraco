@@ -2,7 +2,7 @@ import { UmbId } from "@umbraco-cms/backoffice/id";
 
 const LAYOUT_ALIAS = "Umbraco.BlockList";
 
-type BlockData = { key: string; values?: Array<{ alias: string; value?: unknown }> };
+type BlockData = { key: string; contentTypeKey?: string; values?: Array<{ alias: string; value?: unknown }> };
 type LayoutEntry = { contentKey: string; settingsKey?: string | null };
 
 export type BlockListValue = {

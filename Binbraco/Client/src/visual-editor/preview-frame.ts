@@ -20,6 +20,9 @@ export type FrameHandlers = {
   storedText(target: FrameTarget): string | undefined;
   /** The stored markup of a rich text target, if it can be edited on the page. */
   storedMarkup(target: FrameTarget): string | undefined;
+  onRichText(target: FrameTarget, element: HTMLElement, markup: string): void;
+  /** A click on the page outside whatever is being edited. */
+  onOutsideClick(): void;
   onTextInput(target: FrameTarget, text: string): void;
   onTextEditEnd(): void;
   canEditBlock(blockKey: string): boolean;
@@ -47,6 +50,7 @@ const FRAME_STYLES = `
   }
   [${MEDIA_ATTRIBUTE}]:hover { outline: 2px solid #3544b1; outline-offset: -2px; }
   [${DICTIONARY_ATTRIBUTE}]:hover { outline: 2px dashed #c98a00; outline-offset: 2px; }
+  .tiptap { white-space: pre-wrap; }
   [contenteditable] { cursor: text; outline: 2px solid #3544b1 !important; outline-offset: 2px; }
   [${CHANGE_ATTRIBUTE}] { outline-offset: 2px; }
   [${CHANGE_ATTRIBUTE}="added"] { outline: 2px solid #1b8a4b; }
@@ -158,36 +162,20 @@ function createToolbar(page: Document, handlers: FrameHandlers) {
   });
 }
 
-function pasteAsText(event: ClipboardEvent) {
-  event.preventDefault();
-  (event.target as Element).ownerDocument.execCommand("insertText", false, event.clipboardData?.getData("text/plain") ?? "");
-}
-
-/**
- * Rich text is edited as stored, not as rendered: rendering resolves its links to real URLs, and
- * those must not be written back.
- */
-function editInPlace(element: HTMLElement, stored: string, target: FrameTarget, handlers: FrameHandlers, rich = false) {
-  const write = (value: string) => {
-    if (rich) {
-      element.innerHTML = value;
-    } else {
-      element.textContent = value;
-    }
-  };
-
-  if ((rich ? element.innerHTML : element.textContent) !== stored) {
-    write(stored);
+function editInPlace(element: HTMLElement, stored: string, target: FrameTarget, handlers: FrameHandlers) {
+  const original = element.textContent ?? "";
+  if (original !== stored) {
+    element.textContent = stored;
   }
 
-  const onInput = () => handlers.onTextInput(target, (rich ? element.innerHTML : element.textContent) ?? "");
+  const onInput = () => handlers.onTextInput(target, element.textContent ?? "");
   const onKeydown = (event: KeyboardEvent) => {
     event.stopPropagation();
     if (event.key === "Escape") {
-      write(stored);
+      element.textContent = stored;
       onInput();
       element.blur();
-    } else if (!rich && event.key === "Enter" && !event.shiftKey) {
+    } else if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
       element.blur();
     }
@@ -201,18 +189,12 @@ function editInPlace(element: HTMLElement, stored: string, target: FrameTarget, 
       element.removeAttribute("contenteditable");
       element.removeEventListener("input", onInput);
       element.removeEventListener("keydown", onKeydown);
-      element.removeEventListener("paste", pasteAsText);
       handlers.onTextEditEnd();
     },
     { once: true },
   );
 
-  if (rich) {
-    element.addEventListener("paste", pasteAsText);
-    element.ownerDocument.execCommand("defaultParagraphSeparator", false, "p");
-  }
-
-  element.setAttribute("contenteditable", rich ? "true" : "plaintext-only");
+  element.setAttribute("contenteditable", "plaintext-only");
   element.focus();
 }
 
@@ -238,6 +220,7 @@ export function connectFrame(frame: HTMLIFrameElement, handlers: FrameHandlers) 
 
       event.preventDefault();
       event.stopPropagation();
+      handlers.onOutsideClick();
 
       const dictionaryKey = element.closest(`[${DICTIONARY_ATTRIBUTE}]`)?.getAttribute(DICTIONARY_ATTRIBUTE);
       if (dictionaryKey) {
@@ -252,7 +235,7 @@ export function connectFrame(frame: HTMLIFrameElement, handlers: FrameHandlers) 
       if (stored !== undefined && field?.textContent?.trim() === stored.trim()) {
         editInPlace(field, stored, target, handlers);
       } else if (markup !== undefined && field) {
-        editInPlace(field, markup, target, handlers, true);
+        handlers.onRichText(target, field, markup);
       } else {
         handlers.onSelect(target);
       }

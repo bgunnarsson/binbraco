@@ -197,49 +197,46 @@ describe("page changes", () => {
 });
 
 describe("rich text on the page", () => {
-  const stored = '<p><a href="/{localLink:abc}">Link</a></p>';
-
   const open = (markup: string | undefined) => {
-    const frame = page('<div data-binbraco-field="text"><p><a href="/real-url">Link</a></p></div>');
-    frame.execCommand = vi.fn(() => true);
+    const frame = page('<div data-binbraco-field="text"><p><a href="/real-url">Link</a></p></div><p id="outside"></p>');
     const handlers = {
       onSelect: vi.fn(),
-      onTextInput: vi.fn(),
-      onTextEditEnd: vi.fn(),
+      onRichText: vi.fn(),
+      onOutsideClick: vi.fn(),
       storedText: () => undefined,
       storedMarkup: () => markup,
     } as unknown as FrameHandlers;
     connectFrame({ contentDocument: frame } as HTMLIFrameElement, handlers);
     frame.querySelector("a")!.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
-    return { field: frame.querySelector<HTMLElement>("[data-binbraco-field]")!, handlers };
+    return { frame, handlers };
   };
 
-  it("edits the stored markup, so a resolved link is not written back", () => {
-    const { field, handlers } = open(stored);
+  it("hands the stored markup to the editor, not the rendered page", () => {
+    const { frame, handlers } = open("<p>Stored</p>");
 
-    expect(field.getAttribute("contenteditable")).toBe("true");
-    expect(field.innerHTML).toBe(stored);
-
-    field.innerHTML = '<p><a href="/{localLink:abc}">Changed</a></p>';
-    field.dispatchEvent(new Event("input"));
-
-    expect(handlers.onTextInput).toHaveBeenCalledWith({ blockKey: undefined, alias: "text" }, field.innerHTML);
-  });
-
-  it("puts the markup back on Escape", () => {
-    const { field } = open(stored);
-    field.innerHTML = "<p>Changed</p>";
-
-    field.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
-
-    expect(field.innerHTML).toBe(stored);
+    expect(handlers.onRichText).toHaveBeenCalledWith(
+      { blockKey: undefined, alias: "text" },
+      frame.querySelector("[data-binbraco-field]"),
+      "<p>Stored</p>",
+    );
+    expect(handlers.onSelect).not.toHaveBeenCalled();
   });
 
   it("opens the form when the text cannot be edited here", () => {
-    const { field, handlers } = open(undefined);
+    const { handlers } = open(undefined);
 
-    expect(field.hasAttribute("contenteditable")).toBe(false);
+    expect(handlers.onRichText).not.toHaveBeenCalled();
     expect(handlers.onSelect).toHaveBeenCalled();
+  });
+
+  it("does not count a click inside the editor as a click outside it", () => {
+    const frame = page('<div contenteditable="true"><p>Text</p></div>');
+    const handlers = { onOutsideClick: vi.fn() } as unknown as FrameHandlers;
+    connectFrame({ contentDocument: frame } as HTMLIFrameElement, handlers);
+
+    frame.querySelector("p")!.dispatchEvent(new Event("click", { bubbles: true }));
+
+    expect(handlers.onOutsideClick).not.toHaveBeenCalled();
   });
 
   it("keeps text with an embedded block in the form", () => {
@@ -304,7 +301,7 @@ describe("dictionary edits", () => {
 
   it("sends a click on marked text to the dictionary, not to the block around it", () => {
     const frame = page('<div data-binbraco-block="a"><span data-binbraco-dictionary="label"><b>Text</b></span></div>');
-    const handlers = { onDictionary: vi.fn(), onSelect: vi.fn(), storedText: () => undefined } as unknown as FrameHandlers;
+    const handlers = { onDictionary: vi.fn(), onSelect: vi.fn(), onOutsideClick: vi.fn(), storedText: () => undefined } as unknown as FrameHandlers;
     connectFrame({ contentDocument: frame } as HTMLIFrameElement, handlers);
 
     frame.querySelector("b")!.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
