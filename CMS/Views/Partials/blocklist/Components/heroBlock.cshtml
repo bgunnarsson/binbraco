@@ -1,0 +1,15 @@
+@inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage<Umbraco.Cms.Core.Models.Blocks.BlockListItem<ContentModels.HeroBlock>>
+@{
+    ContentModels.HeroBlock hero = Model.Content;
+}
+<section class="hero">
+    <div class="hero__text">
+        <p class="hero__eyebrow">@hero.Eyebrow</p>
+        <h1>@hero.Heading</h1>
+        <p class="lead">@hero.Lead</p>
+    </div>
+    @if (hero.Image is not null)
+    {
+        <img class="hero__image" src="@hero.Image.Url()" alt="" />
+    }
+</section>

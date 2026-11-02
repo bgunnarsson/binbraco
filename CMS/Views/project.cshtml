@@ -1,0 +1,19 @@
+@inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage<ContentModels.Project>
+@{
+    Layout = "master.cshtml";
+}
+<article>
+    <section class="section">
+        <h1>@Model.Name</h1>
+        <p class="lead" bb-field="summary">@Model.Summary</p>
+        <dl class="facts">
+            <div bb-field="location"><dt>Location</dt><dd>@Model.Location</dd></div>
+            <div bb-field="year"><dt>Completed</dt><dd>@Model.Year</dd></div>
+            <div bb-field="sector"><dt>Sector</dt><dd>@Model.Sector</dd></div>
+        </dl>
+    </section>
+    <img class="wide-image" bb-field="image" src="@Model.Image?.Url()" alt="" />
+    <div bb-field="blocks">
+        @await Html.GetBlockListHtmlAsync(Model.Blocks)
+    </div>
+</article>

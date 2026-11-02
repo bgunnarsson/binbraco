@@ -1,0 +1,35 @@
+@inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage
+@{
+    Layout = null;
+    ContentModels.Home? home = Model.AncestorOrSelf<ContentModels.Home>();
+    string? metaTitle = Model.Value<string>("metaTitle");
+    string title = string.IsNullOrEmpty(metaTitle) ? Model.Name : metaTitle;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@title</title>
+    <meta name="description" content="@(Model.Value<string>("metaDescription"))" />
+    <link rel="stylesheet" href="~/css/site.css" />
+</head>
+<body>
+    <header class="site-header">
+        <a class="site-header__name" href="@home?.Url()" bb-field="siteName">@home?.SiteName</a>
+        <nav class="site-header__nav">
+            @foreach (IPublishedContent item in home?.Children() ?? [])
+            {
+                <a href="@item.Url()">@item.Name</a>
+            }
+        </nav>
+    </header>
+    <main>
+        @RenderBody()
+    </main>
+    <footer class="site-footer">
+        <p bb-field="address">@home?.Address</p>
+        <a bb-field="email" href="mailto:@home?.Email">@home?.Email</a>
+    </footer>
+</body>
+</html>

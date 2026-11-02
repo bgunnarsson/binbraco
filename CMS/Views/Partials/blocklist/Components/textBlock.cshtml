@@ -1,0 +1,8 @@
+@inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage<Umbraco.Cms.Core.Models.Blocks.BlockListItem<ContentModels.TextBlock>>
+<section class="section section--text">
+    @if (!string.IsNullOrEmpty(Model.Content.Heading))
+    {
+        <h2>@Model.Content.Heading</h2>
+    }
+    <div>@Model.Content.Body</div>
+</section>

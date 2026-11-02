@@ -1,0 +1,7 @@
+@inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage<ContentModels.Home>
+@{
+    Layout = "master.cshtml";
+}
+<div bb-field="blocks">
+    @await Html.GetBlockListHtmlAsync(Model.Blocks)
+</div>

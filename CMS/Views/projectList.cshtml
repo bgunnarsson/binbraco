@@ -1,0 +1,9 @@
+@inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage<ContentModels.ProjectList>
+@{
+    Layout = "master.cshtml";
+}
+<section class="section">
+    <h1 bb-field="heading">@Model.Heading</h1>
+    <p class="lead" bb-field="intro">@Model.Intro</p>
+    @await Html.PartialAsync("~/Views/Partials/projectGrid.cshtml", Model.Children<ContentModels.Project>())
+</section>

@@ -1,0 +1,11 @@
+@inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage<Umbraco.Cms.Core.Models.Blocks.BlockListItem<ContentModels.ProjectsBlock>>
+@{
+    IEnumerable<ContentModels.Project> projects = Umbraco.ContentAtRoot()
+        .SelectMany(root => root.DescendantsOfType(ContentModels.Project.ModelTypeAlias))
+        .OfType<ContentModels.Project>()
+        .Take(3);
+}
+<section class="section">
+    <h2>@Model.Content.Heading</h2>
+    @await Html.PartialAsync("~/Views/Partials/projectGrid.cshtml", projects)
+</section>

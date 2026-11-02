@@ -1,0 +1,11 @@
+@inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage<IEnumerable<ContentModels.Project>>
+<div class="project-grid">
+    @foreach (ContentModels.Project project in Model)
+    {
+        <a class="project-card" href="@project.Url()">
+            <img src="@project.Image?.Url()" alt="" />
+            <h3>@project.Name</h3>
+            <p>@project.Location, @project.Year</p>
+        </a>
+    }
+</div>
