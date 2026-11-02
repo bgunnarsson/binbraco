@@ -11,7 +11,6 @@ What the Visual tab does not do yet, most significant first.
 - **Validation errors show only in the form.**
 - **Closing a block opened from the preview keeps its edits.** They reach the document as they are
   typed, so Close does not discard them. Undo does.
-- **The content tree stays open,** which takes width from the preview.
 - **Fields on another form tab are not reached.** Clicking a field in the preview does nothing if
   its property is on a form tab that is not showing, because the tab does not switch.
 - **Nested blocks open only from the top level.** A block inside a block has no entry in the form

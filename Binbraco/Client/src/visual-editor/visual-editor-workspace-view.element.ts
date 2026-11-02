@@ -18,6 +18,7 @@ import {
   type BlockListValue,
 } from "./block-values.js";
 import { EditHistory } from "./edit-history.js";
+import { loadFocused, saveFocused, setTreeHidden } from "./focus-mode.js";
 import { addBlockAfter, openBlock, revealField } from "./form-navigation.js";
 import { comparePages, type PageChange } from "./page-changes.js";
 import { checkPage, type PageIssue } from "./page-check.js";
@@ -68,6 +69,7 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
   @state() private _deviceWidth = DEVICES[0].width;
   @state() private _message?: string;
   @state() private _panel?: Panel;
+  @state() private _focused = loadFocused();
   @state() private _issues: Array<PageIssue> = [];
   @state() private _changes: Array<PageChange> = [];
   @state() private _canUndo = false;
@@ -96,8 +98,14 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
     this.addEventListener("keydown", this.#onKeydown);
   }
 
+  override connectedCallback() {
+    super.connectedCallback();
+    this.#applyFocus();
+  }
+
   override disconnectedCallback() {
     super.disconnectedCallback();
+    setTreeHidden(false);
     window.clearTimeout(this.#refreshTimer);
     this.#refreshAbort?.abort();
   }
@@ -112,6 +120,17 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
   #scheduleRefresh() {
     window.clearTimeout(this.#refreshTimer);
     this.#refreshTimer = window.setTimeout(() => this.#refresh(), REFRESH_DELAY);
+  }
+
+  #applyFocus() {
+    this.toggleAttribute("focused", this._focused);
+    setTreeHidden(this._focused);
+  }
+
+  #setFocused(focused: boolean) {
+    this._focused = focused;
+    saveFocused(focused);
+    this.#applyFocus();
   }
 
   #onKeydown = (event: KeyboardEvent) => {
@@ -296,6 +315,7 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
       onSelect: (target) => this.#selectTarget(target),
       storedText: (target) => this.#storedText(target),
       onTextInput: (target, text) => this.#setText(target, text),
+      onTextEditEnd: () => this.#scheduleRefresh(),
       canEditBlock: (blockKey) => !this.#isReadOnly() && !!findBlock(this.#visibleValues(), blockKey),
       onBlockAction: (action, blockKey) => this.#runBlockAction(action, blockKey),
       onUndo: () => this.#restore(this.#history.undo()),
@@ -304,7 +324,7 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
     this.#inspect();
   }
 
-  #selectTarget({ blockKey, alias }: FrameTarget) {
+  async #selectTarget({ blockKey, alias }: FrameTarget) {
     if (!this._form) {
       return;
     }
@@ -312,6 +332,10 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
     if (blockKey) {
       openBlock(this._form, blockKey, alias);
     } else if (alias) {
+      if (this._focused) {
+        this.#setFocused(false);
+        await this.updateComplete;
+      }
       revealField(this._form, alias);
     }
   }
@@ -382,6 +406,13 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
               @click=${() => this.#togglePanel("check")}>
               Page check (${this._issues.length})
             </uui-button>
+            <uui-button
+              compact
+              look=${this._focused ? "primary" : "secondary"}
+              label=${this._focused ? "Show the form and content tree" : "Hide the form and content tree"}
+              @click=${() => this.#setFocused(!this._focused)}>
+              <uui-icon name="icon-fullscreen"></uui-icon>
+            </uui-button>
           </uui-button-group>
         </div>
         ${this._panel
@@ -407,6 +438,14 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
       grid-template-columns: 3fr minmax(360px, 2fr);
       height: 100%;
       min-height: 0;
+    }
+
+    :host([focused]) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    :host([focused]) .form {
+      display: none;
     }
 
     .form {

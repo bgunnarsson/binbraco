@@ -14,6 +14,7 @@ export type FrameHandlers = {
   /** The stored text of a target, if it can be edited on the page. */
   storedText(target: FrameTarget): string | undefined;
   onTextInput(target: FrameTarget, text: string): void;
+  onTextEditEnd(): void;
   canEditBlock(blockKey: string): boolean;
   onBlockAction(action: BlockAction, blockKey: string): void;
   onUndo(): void;
@@ -134,6 +135,7 @@ function editInPlace(element: HTMLElement, stored: string, target: FrameTarget, 
       element.removeAttribute("contenteditable");
       element.removeEventListener("input", onInput);
       element.removeEventListener("keydown", onKeydown);
+      handlers.onTextEditEnd();
     },
     { once: true },
   );
@@ -200,13 +202,16 @@ function findTarget(element: Element): FrameTarget {
   };
 }
 
-/** Morphs the rendered page into the frame, which keeps scroll position and avoids a reload flash. */
+/**
+ * Morphs the rendered page into the frame, which keeps scroll position and avoids a reload flash.
+ * It waits while text is being edited, because a morph takes focus from it.
+ */
 export async function refreshFrame(frame: HTMLIFrameElement, url: string, signal: AbortSignal) {
   const html = await fetchPage(url, signal);
   const page = frame.contentDocument;
-  if (page?.body) {
+  if (page?.body && !page.querySelector("[contenteditable]")) {
     page.dispatchEvent(new CustomEvent("binbraco:before-render"));
-    Idiomorph.morph(page.body, html.body, { morphStyle: "innerHTML", ignoreActive: true });
+    Idiomorph.morph(page.body, html.body, { morphStyle: "innerHTML" });
     page.title = html.title;
     page.dispatchEvent(new CustomEvent("binbraco:rendered"));
   }

@@ -6,7 +6,7 @@ const MODAL_CONTAINER = "umb-backoffice-modal-container";
 const MODAL_WAIT = 3000;
 
 /** Finds the first element under root, through nested shadow roots, that matches. */
-function findDeep(root: ParentNode, matches: (element: Element) => boolean): HTMLElement | undefined {
+export function findDeep(root: ParentNode, matches: (element: Element) => boolean): HTMLElement | undefined {
   for (const element of root.querySelectorAll("*")) {
     if (matches(element)) {
       return element as HTMLElement;
