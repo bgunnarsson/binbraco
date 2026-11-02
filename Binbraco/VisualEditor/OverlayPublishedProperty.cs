@@ -40,7 +40,10 @@ internal sealed class OverlayPublishedProperty : PublishedPropertyBase
             return _draftProperty?.HasValue(culture, segment) ?? false;
         }
 
+        // Each level is asked in turn, as Umbraco's own property does: rich text answers at Inter and
+        // throws at Object.
         return PropertyType.IsValue(_sourceValue, PropertyValueLevel.Source)
+            ?? PropertyType.IsValue(_intermediateValue.Value, PropertyValueLevel.Inter)
             ?? PropertyType.IsValue(_objectValue.Value, PropertyValueLevel.Object)
             ?? false;
     }
