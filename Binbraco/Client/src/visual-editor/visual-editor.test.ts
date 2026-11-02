@@ -234,7 +234,8 @@ describe("rich text on the page", () => {
     const handlers = { onOutsideClick: vi.fn() } as unknown as FrameHandlers;
     connectFrame({ contentDocument: frame } as HTMLIFrameElement, handlers);
 
-    frame.querySelector("p")!.dispatchEvent(new Event("click", { bubbles: true }));
+    frame.addEventListener("click", (event) => event.stopPropagation());
+    frame.querySelector("p")!.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
 
     expect(handlers.onOutsideClick).not.toHaveBeenCalled();
   });
