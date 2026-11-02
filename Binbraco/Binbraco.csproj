@@ -10,6 +10,10 @@
     <PackageId>Binbraco</PackageId>
     <Product>Binbraco</Product>
     <Title>Binbraco</Title>
+    <Version>0.1.0</Version>
+    <Authors>B. Gunnarsson</Authors>
+    <Description>Visual editor for the Umbraco backoffice</Description>
+    <PackageTags>umbraco-marketplace umbraco</PackageTags>
   </PropertyGroup>
 
 
