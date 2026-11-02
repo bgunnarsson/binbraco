@@ -1,18 +1,20 @@
 import { findDeep } from "./form-navigation.js";
 
-const STORAGE_KEY = "binbraco.visualEditor.focused";
+const STORAGE_PREFIX = "binbraco.visualEditor.hidden";
 const TREE_WIDTH_PROPERTY = "--umb-split-panel-start-min-width";
 
 type SplitPanel = HTMLElement & { position: string };
 
 let treePosition: string | undefined;
 
-export function loadFocused() {
-  return localStorage.getItem(STORAGE_KEY) === "true";
+export type Side = "tree" | "form";
+
+export function loadHidden(side: Side) {
+  return localStorage.getItem(`${STORAGE_PREFIX}.${side}`) === "true";
 }
 
-export function saveFocused(focused: boolean) {
-  localStorage.setItem(STORAGE_KEY, String(focused));
+export function saveHidden(side: Side, hidden: boolean) {
+  localStorage.setItem(`${STORAGE_PREFIX}.${side}`, String(hidden));
 }
 
 function findTreePanel() {

@@ -19,8 +19,9 @@ import {
   setBlockField,
   type BlockListValue,
 } from "./block-values.js";
+import { dictionaryEditSteps, editDictionaryItem } from "./dictionary-edit.js";
 import { EditHistory } from "./edit-history.js";
-import { loadFocused, saveFocused, setTreeHidden } from "./focus-mode.js";
+import { loadHidden, saveHidden, setTreeHidden, type Side } from "./focus-mode.js";
 import { addBlockAfter, openBlock, revealField } from "./form-navigation.js";
 import { clearMedia, markMedia, mediaReferences } from "./media-fields.js";
 import { comparePages, type PageChange } from "./page-changes.js";
@@ -75,7 +76,8 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
   @state() private _deviceWidth = DEVICES[0].width;
   @state() private _message?: string;
   @state() private _panel?: Panel;
-  @state() private _focused = loadFocused();
+  @state() private _treeHidden = loadHidden("tree");
+  @state() private _formHidden = loadHidden("form");
   @state() private _issues: Array<PageIssue> = [];
   @state() private _changes: Array<PageChange> = [];
   @state() private _canUndo = false;
@@ -108,7 +110,7 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
   override connectedCallback() {
     super.connectedCallback();
     this.#loadForm();
-    this.#applyFocus();
+    this.#applySides();
   }
 
   override disconnectedCallback() {
@@ -148,15 +150,25 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
     this.#refreshTimer = window.setTimeout(() => this.#refresh(), REFRESH_DELAY);
   }
 
-  #applyFocus() {
-    this.toggleAttribute("focused", this._focused);
-    setTreeHidden(this._focused);
+  #applySides() {
+    this.toggleAttribute("form-hidden", this._formHidden);
+    setTreeHidden(this._treeHidden);
   }
 
-  #setFocused(focused: boolean) {
-    this._focused = focused;
-    saveFocused(focused);
-    this.#applyFocus();
+  #setHidden(side: Side, hidden: boolean) {
+    if (side === "tree") {
+      this._treeHidden = hidden;
+    } else {
+      this._formHidden = hidden;
+    }
+    saveHidden(side, hidden);
+    this.#applySides();
+  }
+
+  #toggleFocus() {
+    const focused = this._treeHidden && this._formHidden;
+    this.#setHidden("tree", !focused);
+    this.#setHidden("form", !focused);
   }
 
   #onKeydown = (event: KeyboardEvent) => {
@@ -364,6 +376,7 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
   #onFrameLoad(event: Event) {
     connectFrame(event.target as HTMLIFrameElement, {
       onSelect: (target) => this.#selectTarget(target),
+      onDictionary: (key) => this.#editDictionary(key),
       storedText: (target) => this.#storedText(target),
       onTextInput: (target, text) => this.#setText(target, text),
       onTextEditEnd: () => this.#scheduleRefresh(),
@@ -389,11 +402,20 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
     if (blockKey) {
       openBlock(this._form, blockKey, alias);
     } else if (alias) {
-      if (this._focused) {
-        this.#setFocused(false);
+      if (this._formHidden) {
+        this.#setHidden("form", false);
         await this.updateComplete;
       }
       revealField(this._form, alias);
+    }
+  }
+
+  async #editDictionary(key: string) {
+    const result = await editDictionaryItem(key, dictionaryEditSteps(this));
+    if (result === "saved") {
+      this.#scheduleRefresh();
+    } else if (result === "unavailable") {
+      this._message = "This text can't be changed here: its translation was not found, or you don't have access to Translation.";
     }
   }
 
@@ -428,6 +450,8 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
   }
 
   override render() {
+    const focused = this._treeHidden && this._formHidden;
+
     return html`
       <section class="preview">
         <div class="toolbar">
@@ -465,9 +489,23 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
             </uui-button>
             <uui-button
               compact
-              look=${this._focused ? "primary" : "secondary"}
-              label=${this._focused ? "Show the form and content tree" : "Hide the form and content tree"}
-              @click=${() => this.#setFocused(!this._focused)}>
+              look=${this._treeHidden ? "primary" : "secondary"}
+              label=${this._treeHidden ? "Show the content tree" : "Hide the content tree"}
+              @click=${() => this.#setHidden("tree", !this._treeHidden)}>
+              <uui-icon name="icon-navigation-left"></uui-icon>
+            </uui-button>
+            <uui-button
+              compact
+              look=${this._formHidden ? "primary" : "secondary"}
+              label=${this._formHidden ? "Show the form" : "Hide the form"}
+              @click=${() => this.#setHidden("form", !this._formHidden)}>
+              <uui-icon name="icon-navigation-right"></uui-icon>
+            </uui-button>
+            <uui-button
+              compact
+              look=${focused ? "primary" : "secondary"}
+              label=${focused ? "Show the form and content tree" : "Hide the form and content tree"}
+              @click=${() => this.#toggleFocus()}>
               <uui-icon name="icon-fullscreen"></uui-icon>
             </uui-button>
           </uui-button-group>
@@ -497,11 +535,11 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
       min-height: 0;
     }
 
-    :host([focused]) {
+    :host([form-hidden]) {
       grid-template-columns: minmax(0, 1fr);
     }
 
-    :host([focused]) .form {
+    :host([form-hidden]) .form {
       display: none;
     }
 

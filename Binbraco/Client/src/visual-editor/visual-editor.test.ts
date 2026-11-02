@@ -1,10 +1,12 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from "vitest";
 import { blockField, changedTexts, duplicateBlock, findBlock, moveBlock, removeBlock, setBlockField, type BlockListValue } from "./block-values.js";
+import { editDictionaryItem, type DictionaryEditSteps } from "./dictionary-edit.js";
 import { EditHistory } from "./edit-history.js";
 import { MEDIA_ATTRIBUTE, clearMedia, markMedia, mediaReferences } from "./media-fields.js";
 import { comparePages } from "./page-changes.js";
 import { checkPage } from "./page-check.js";
+import { connectFrame, type FrameHandlers } from "./preview-frame.js";
 
 vi.mock("@umbraco-cms/backoffice/id", () => {
   let id = 0;
@@ -191,5 +193,70 @@ describe("page changes", () => {
     const draft = page('<p data-binbraco-field="intro">New</p>', "<title>New</title>");
     const published = page('<p data-binbraco-field="intro">Old</p>', "<title>Old</title>");
     expect(comparePages(draft, published).map((change) => change.label)).toEqual(["Page title: New", "New"]);
+  });
+});
+
+describe("block outline", () => {
+  const hover = (element: Element) => element.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+
+  it("stays while the pointer is on the block's tools, and leaves with it", () => {
+    document.body.innerHTML = '<div data-binbraco-block="a"></div><p></p>';
+    const handlers = { canEditBlock: () => true } as unknown as FrameHandlers;
+    connectFrame({ contentDocument: document } as HTMLIFrameElement, handlers);
+    const outline = document.querySelector<HTMLElement>("[data-binbraco-outline]")!;
+
+    hover(document.querySelector("[data-binbraco-block]")!);
+    expect(outline.style.display).toBe("block");
+
+    hover(document.querySelector("[data-binbraco-toolbar] button")!);
+    expect(outline.style.display).toBe("block");
+
+    hover(document.querySelector("p")!);
+    expect(outline.style.display).toBe("none");
+  });
+});
+
+describe("dictionary edits", () => {
+  const steps = (overrides: Partial<DictionaryEditSteps> = {}): DictionaryEditSteps => ({
+    find: vi.fn(async () => "id"),
+    warn: vi.fn(async () => true),
+    open: vi.fn(async () => true),
+    ...overrides,
+  });
+
+  it("warns before it opens the dialog", async () => {
+    const calls: Array<string> = [];
+    const result = await editDictionaryItem("key", steps({
+      warn: async () => (calls.push("warn"), true),
+      open: async () => (calls.push("open"), true),
+    }));
+
+    expect(calls).toEqual(["warn", "open"]);
+    expect(result).toBe("saved");
+  });
+
+  it("never opens the dialog when the warning is declined", async () => {
+    const declined = steps({ warn: async () => false });
+
+    expect(await editDictionaryItem("key", declined)).toBe("cancelled");
+    expect(declined.open).not.toHaveBeenCalled();
+  });
+
+  it("does not warn about an item the editor cannot reach", async () => {
+    const missing = steps({ find: async () => undefined });
+
+    expect(await editDictionaryItem("key", missing)).toBe("unavailable");
+    expect(missing.warn).not.toHaveBeenCalled();
+  });
+
+  it("sends a click on marked text to the dictionary, not to the block around it", () => {
+    const frame = page('<div data-binbraco-block="a"><span data-binbraco-dictionary="label"><b>Text</b></span></div>');
+    const handlers = { onDictionary: vi.fn(), onSelect: vi.fn(), storedText: () => undefined } as unknown as FrameHandlers;
+    connectFrame({ contentDocument: frame } as HTMLIFrameElement, handlers);
+
+    frame.querySelector("b")!.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+
+    expect(handlers.onDictionary).toHaveBeenCalledWith("label");
+    expect(handlers.onSelect).not.toHaveBeenCalled();
   });
 });

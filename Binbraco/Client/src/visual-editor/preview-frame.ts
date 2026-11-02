@@ -5,14 +5,17 @@ import type { PageChange } from "./page-changes.js";
 
 const FIELD_ATTRIBUTE = "data-binbraco-field";
 const BLOCK_ATTRIBUTE = "data-binbraco-block";
+const DICTIONARY_ATTRIBUTE = "data-binbraco-dictionary";
 const CHANGE_ATTRIBUTE = "data-binbraco-change";
 const TOOLBAR_ATTRIBUTE = "data-binbraco-toolbar";
+const OUTLINE_ATTRIBUTE = "data-binbraco-outline";
 
 export type FrameTarget = { blockKey?: string; alias?: string };
 export type BlockAction = "up" | "down" | "duplicate" | "add" | "remove";
 
 export type FrameHandlers = {
   onSelect(target: FrameTarget): void;
+  onDictionary(key: string): void;
   /** The stored text of a target, if it can be edited on the page. */
   storedText(target: FrameTarget): string | undefined;
   onTextInput(target: FrameTarget, text: string): void;
@@ -33,7 +36,7 @@ const BLOCK_BUTTONS: Array<{ action: BlockAction; label: string; icon: string }>
 ];
 
 const FRAME_STYLES = `
-  [${FIELD_ATTRIBUTE}], [${BLOCK_ATTRIBUTE}], [${MEDIA_ATTRIBUTE}] { cursor: pointer; }
+  [${FIELD_ATTRIBUTE}], [${BLOCK_ATTRIBUTE}], [${MEDIA_ATTRIBUTE}], [${DICTIONARY_ATTRIBUTE}] { cursor: pointer; }
   [${BLOCK_ATTRIBUTE}]:hover { outline: 2px dashed #3544b1; outline-offset: -2px; }
   [${BLOCK_ATTRIBUTE}] [${FIELD_ATTRIBUTE}]:hover,
   :not([${BLOCK_ATTRIBUTE}]) > [${FIELD_ATTRIBUTE}]:not(:has([${BLOCK_ATTRIBUTE}])):hover {
@@ -41,11 +44,20 @@ const FRAME_STYLES = `
     outline-offset: 2px;
   }
   [${MEDIA_ATTRIBUTE}]:hover { outline: 2px solid #3544b1; outline-offset: -2px; }
+  [${DICTIONARY_ATTRIBUTE}]:hover { outline: 2px dashed #c98a00; outline-offset: 2px; }
   [contenteditable] { cursor: text; outline: 2px solid #3544b1 !important; outline-offset: 2px; }
   [${CHANGE_ATTRIBUTE}] { outline-offset: 2px; }
   [${CHANGE_ATTRIBUTE}="added"] { outline: 2px solid #1b8a4b; }
   [${CHANGE_ATTRIBUTE}="changed"] { outline: 2px solid #c98a00; }
   [${CHANGE_ATTRIBUTE}="moved"] { outline: 2px dashed #7a3fb5; }
+  [${OUTLINE_ATTRIBUTE}] {
+    position: absolute;
+    z-index: 2147483646;
+    display: none;
+    box-sizing: border-box;
+    border: 2px dashed #3544b1;
+    pointer-events: none;
+  }
   [${TOOLBAR_ATTRIBUTE}] {
     position: absolute;
     z-index: 2147483647;
@@ -83,13 +95,24 @@ const FRAME_STYLES = `
   }
 `;
 
-/** Lives beside the body, because each refresh morphs the body to match the server's page. */
+/**
+ * Lives beside the body, because each refresh morphs the body to match the server's page. The outline
+ * is its own element for the same reason, and because the toolbar being outside the block ends the
+ * block's own hover.
+ */
 function createToolbar(page: Document, handlers: FrameHandlers) {
   const toolbar = page.createElement("div");
   toolbar.setAttribute(TOOLBAR_ATTRIBUTE, "");
   toolbar.setAttribute("role", "toolbar");
   toolbar.setAttribute("aria-label", "Block");
+  const outline = page.createElement("div");
+  outline.setAttribute(OUTLINE_ATTRIBUTE, "");
   let blockKey: string | undefined;
+
+  const hide = () => {
+    toolbar.style.display = "none";
+    outline.style.display = "none";
+  };
 
   for (const { action, label, icon } of BLOCK_BUTTONS) {
     const button = page.createElement("button");
@@ -101,11 +124,11 @@ function createToolbar(page: Document, handlers: FrameHandlers) {
       if (blockKey) {
         handlers.onBlockAction(action, blockKey);
       }
-      toolbar.style.display = "none";
+      hide();
     });
     toolbar.append(button);
   }
-  page.documentElement.append(toolbar);
+  page.documentElement.append(outline, toolbar);
 
   page.addEventListener("mouseover", (event) => {
     const element = event.target as Element;
@@ -116,13 +139,19 @@ function createToolbar(page: Document, handlers: FrameHandlers) {
     const block = element.closest(`[${BLOCK_ATTRIBUTE}]`);
     blockKey = block?.getAttribute(BLOCK_ATTRIBUTE) ?? undefined;
     if (!block || !blockKey || !handlers.canEditBlock(blockKey)) {
-      toolbar.style.display = "none";
+      hide();
       return;
     }
 
+    const { scrollX, scrollY } = page.defaultView!;
     const bounds = block.getBoundingClientRect();
-    toolbar.style.left = `${bounds.right + page.defaultView!.scrollX - 8}px`;
-    toolbar.style.top = `${Math.max(bounds.top, 0) + page.defaultView!.scrollY + 8}px`;
+    outline.style.left = `${bounds.left + scrollX}px`;
+    outline.style.top = `${bounds.top + scrollY}px`;
+    outline.style.width = `${bounds.width}px`;
+    outline.style.height = `${bounds.height}px`;
+    outline.style.display = "block";
+    toolbar.style.left = `${bounds.right + scrollX - 8}px`;
+    toolbar.style.top = `${Math.max(bounds.top, 0) + scrollY + 8}px`;
     toolbar.style.display = "block";
   });
 }
@@ -185,6 +214,12 @@ export function connectFrame(frame: HTMLIFrameElement, handlers: FrameHandlers) 
 
       event.preventDefault();
       event.stopPropagation();
+
+      const dictionaryKey = element.closest(`[${DICTIONARY_ATTRIBUTE}]`)?.getAttribute(DICTIONARY_ATTRIBUTE);
+      if (dictionaryKey) {
+        handlers.onDictionary(dictionaryKey);
+        return;
+      }
 
       const target = findTarget(element);
       const stored = handlers.storedText(target);
