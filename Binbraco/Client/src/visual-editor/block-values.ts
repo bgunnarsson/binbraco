@@ -14,6 +14,8 @@ export type BlockListValue = {
 
 export type DocumentValue = { alias: string; value?: unknown };
 
+export type TextChange = { blockKey?: string; alias: string; before: string; after: string };
+
 function isBlockList(value: unknown): value is BlockListValue {
   return Array.isArray((value as BlockListValue | undefined)?.layout?.[LAYOUT_ALIAS]);
 }
@@ -107,4 +109,27 @@ export function setBlockField(value: BlockListValue, blockKey: string, alias: st
         : data,
     ),
   };
+}
+
+/** The plain text values that differ between two snapshots, in blocks as well as on the document. */
+export function changedTexts(previous: ReadonlyArray<DocumentValue>, current: ReadonlyArray<DocumentValue>) {
+  const changes: Array<TextChange> = [];
+
+  for (const { alias, value } of current) {
+    const before = previous.find((item) => item.alias === alias)?.value;
+    if (typeof value === "string" && typeof before === "string" && value !== before) {
+      changes.push({ alias, before, after: value });
+    } else if (isBlockList(value) && isBlockList(before)) {
+      for (const block of value.contentData) {
+        for (const field of block.values ?? []) {
+          const fieldBefore = blockField(before, block.key, field.alias);
+          if (typeof field.value === "string" && typeof fieldBefore === "string" && field.value !== fieldBefore) {
+            changes.push({ blockKey: block.key, alias: field.alias, before: fieldBefore, after: field.value });
+          }
+        }
+      }
+    }
+  }
+
+  return changes;
 }

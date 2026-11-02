@@ -1,4 +1,5 @@
 import { Idiomorph } from "idiomorph";
+import type { TextChange } from "./block-values.js";
 import type { PageChange } from "./page-changes.js";
 
 const FIELD_ATTRIBUTE = "data-binbraco-field";
@@ -52,6 +53,7 @@ const FRAME_STYLES = `
     box-shadow: 0 1px 4px rgb(0 0 0 / 30%);
   }
   [${TOOLBAR_ATTRIBUTE}] button {
+    position: relative;
     width: 30px;
     height: 30px;
     padding: 0;
@@ -62,6 +64,20 @@ const FRAME_STYLES = `
     cursor: pointer;
   }
   [${TOOLBAR_ATTRIBUTE}] button:hover, [${TOOLBAR_ATTRIBUTE}] button:focus-visible { background: rgb(255 255 255 / 25%); }
+  [${TOOLBAR_ATTRIBUTE}] button:hover::after, [${TOOLBAR_ATTRIBUTE}] button:focus-visible::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    top: 50%;
+    right: calc(100% + 6px);
+    padding: 4px 8px;
+    color: #fff;
+    font: 13px/1.3 system-ui, sans-serif;
+    white-space: nowrap;
+    background: #1b264f;
+    border-radius: 4px;
+    transform: translateY(-50%);
+    pointer-events: none;
+  }
 `;
 
 /** Lives beside the body, because each refresh morphs the body to match the server's page. */
@@ -75,8 +91,8 @@ function createToolbar(page: Document, handlers: FrameHandlers) {
   for (const { action, label, icon } of BLOCK_BUTTONS) {
     const button = page.createElement("button");
     button.type = "button";
-    button.title = label;
     button.textContent = icon;
+    button.dataset.tooltip = label;
     button.setAttribute("aria-label", label);
     button.addEventListener("click", () => {
       if (blockKey) {
@@ -214,6 +230,19 @@ export async function refreshFrame(frame: HTMLIFrameElement, url: string, signal
     Idiomorph.morph(page.body, html.body, { morphStyle: "innerHTML" });
     page.title = html.title;
     page.dispatchEvent(new CustomEvent("binbraco:rendered"));
+  }
+}
+
+/** Shows a typed value straight away, where the page shows it as stored, ahead of the next render. */
+export function patchText(page: Document, changes: Array<TextChange>) {
+  for (const { blockKey, alias, before, after } of changes) {
+    const scope = blockKey ? `[${BLOCK_ATTRIBUTE}="${blockKey}"] ` : "";
+    for (const element of page.querySelectorAll(`${scope}[${FIELD_ATTRIBUTE}="${alias}"]`)) {
+      const inScope = blockKey || !element.closest(`[${BLOCK_ATTRIBUTE}]`);
+      if (inScope && !element.children.length && !element.hasAttribute("contenteditable") && element.textContent?.trim() === before.trim()) {
+        element.textContent = after;
+      }
+    }
   }
 }
 

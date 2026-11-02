@@ -10,6 +10,7 @@ import { UmbVariantId } from "@umbraco-cms/backoffice/variant";
 import { postVisualEditorSessions } from "../api/sdk.gen.js";
 import {
   blockField,
+  changedTexts,
   duplicateBlock,
   findBlock,
   moveBlock,
@@ -27,6 +28,7 @@ import {
   connectFrame,
   fetchPage,
   markChanges,
+  patchText,
   refreshFrame,
   showElement,
   type BlockAction,
@@ -89,7 +91,9 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
     this.consumeContext(UMB_DOCUMENT_WORKSPACE_CONTEXT, (workspace) => {
       this.#workspace = workspace;
       this.observe(workspace?.values, (values) => {
+        const previous = this.#visibleValues();
         this.#values = values ?? [];
+        this.#patchFrame(previous);
         this.#scheduleRefresh();
       }, "values");
     });
@@ -127,8 +131,16 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
     this._form = undefined;
   }
 
+  #patchFrame(previous: Array<DocumentValue>) {
+    const page = this.#frame()?.contentDocument;
+    if (page) {
+      patchText(page, changedTexts(previous, this.#visibleValues()));
+    }
+  }
+
   #scheduleRefresh() {
     window.clearTimeout(this.#refreshTimer);
+    this.#refreshAbort?.abort();
     this.#refreshTimer = window.setTimeout(() => this.#refresh(), REFRESH_DELAY);
   }
 

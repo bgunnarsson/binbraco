@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from "vitest";
-import { blockField, duplicateBlock, findBlock, moveBlock, removeBlock, setBlockField, type BlockListValue } from "./block-values.js";
+import { blockField, changedTexts, duplicateBlock, findBlock, moveBlock, removeBlock, setBlockField, type BlockListValue } from "./block-values.js";
 import { EditHistory } from "./edit-history.js";
 import { comparePages } from "./page-changes.js";
 import { checkPage } from "./page-check.js";
@@ -59,6 +59,21 @@ describe("block values", () => {
     const value = setBlockField(original, "b", "heading", "Changed");
     expect(blockField(value, "b", "heading")).toBe("Changed");
     expect(blockField(original, "b", "heading")).toBe("Two");
+  });
+});
+
+describe("changed texts", () => {
+  it("finds text changes on the document and in blocks", () => {
+    const previous = [{ alias: "title", value: "Old" }, { alias: "blocks", value: blocks() }];
+    const current = [{ alias: "title", value: "New" }, { alias: "blocks", value: setBlockField(blocks(), "b", "heading", "Three") }];
+    expect(changedTexts(previous, current)).toEqual([
+      { alias: "title", before: "Old", after: "New" },
+      { blockKey: "b", alias: "heading", before: "Two", after: "Three" },
+    ]);
+  });
+
+  it("ignores values that are not text", () => {
+    expect(changedTexts([{ alias: "count", value: 1 }], [{ alias: "count", value: 2 }])).toEqual([]);
   });
 });
 
