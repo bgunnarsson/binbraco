@@ -94,18 +94,19 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
       }, "values");
     });
 
-    this.#loadForm();
     this.addEventListener("keydown", this.#onKeydown);
   }
 
   override connectedCallback() {
     super.connectedCallback();
+    this.#loadForm();
     this.#applyFocus();
   }
 
   override disconnectedCallback() {
     super.disconnectedCallback();
     setTreeHidden(false);
+    this.#destroyForm();
     window.clearTimeout(this.#refreshTimer);
     this.#refreshAbort?.abort();
   }
@@ -114,7 +115,16 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
     const manifest = await firstValueFrom(
       umbExtensionsRegistry.byTypeAndAlias("workspaceView", CONTENT_EDITOR_VIEW),
     );
-    this._form = await createExtensionElement(manifest as ManifestWorkspaceView);
+    const form = await createExtensionElement(manifest as ManifestWorkspaceView);
+    if (this.isConnected) {
+      this._form = form;
+    }
+  }
+
+  /** Umbraco destroys the views it leaves, but not one embedded here, and a leftover breaks its router. */
+  #destroyForm() {
+    (this._form as (HTMLElement & { destroy?(): void }) | undefined)?.destroy?.();
+    this._form = undefined;
   }
 
   #scheduleRefresh() {
