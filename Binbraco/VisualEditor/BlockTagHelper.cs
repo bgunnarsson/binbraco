@@ -13,5 +13,5 @@ public sealed class BlockTagHelper(IHttpContextAccessor httpContextAccessor) : M
 
     protected override string MarkerName => "data-binbraco-block";
 
-    protected override object MarkerValue => Key;
+    protected override string? MarkerValue => Key == Guid.Empty ? null : Key.ToString();
 }

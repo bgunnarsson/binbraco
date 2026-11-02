@@ -9,9 +9,9 @@ namespace Binbraco.VisualEditor;
 [HtmlTargetElement("bb-field")]
 public sealed class FieldTagHelper(IHttpContextAccessor httpContextAccessor) : MarkerTagHelper(httpContextAccessor)
 {
-    public string Alias { get; set; } = string.Empty;
+    public string? Alias { get; set; }
 
     protected override string MarkerName => "data-binbraco-field";
 
-    protected override object MarkerValue => Alias;
+    protected override string? MarkerValue => Alias;
 }
