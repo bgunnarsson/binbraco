@@ -111,8 +111,8 @@ img {
   padding: clamp(2.5rem, 6vw, 5rem) var(--gutter);
 }
 
-.section--text {
-  max-width: calc(42rem + 2 * var(--gutter));
+.section--text > * {
+  max-width: 42rem;
 }
 
 .wide-image {
