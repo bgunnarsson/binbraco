@@ -328,9 +328,11 @@ Corrections:
 Status (Astro): verified in Chromium against a CMS copy. Frame load through the redirect, selection,
 text in place and from the form, block actions with undo and redo keeping scroll, bursts of edits
 faster than the reload, Page Check after reloads, links, a spent ticket, published content outside
-the frame, a hydrated island, an unpublished document, and the Razor Visual tab unchanged. Not
-verified: real Safari and Firefox, a production build serving `/css` and `/media` (proxied in dev
-only), and islands hydrating on `client:visible` or `client:idle`.
+the frame, a hydrated island, an unpublished document, and the Razor Visual tab unchanged. The
+production build (`pnpm start` behind a TLS proxy) passes the same run, serving `/css` and `/media`
+through its middleware, and a reload onto an error page shows the Visual tab's error after five
+seconds. Not verified: real Safari and Firefox, and islands hydrating on `client:visible` or
+`client:idle`.
 
 Status (Next): verified in Chromium under `next dev` and `next build && next start` (behind a TLS
 proxy, since `next start` serves HTTP only), and re-run on the merged branch. Frame load, selection,
@@ -349,22 +351,26 @@ Corrections found in Next:
   internal host.
 - The main `@binbraco/react` entry calls `createContext`, which a server component cannot import, so
   `/next` re-exports `bbField` and `bbBlock`.
-- `connectRendered` does not dispatch `binbraco:before-render` and `binbraco:rendered`, which
-  `frontend-protocol.md` describes for headless pages.
-- On one registrable domain, the `Sec-Fetch-Dest` guard below stops a tab's page load from showing
-  the draft, but a Next soft navigation from that tab fetches with the cookie and does.
+- `connectRendered` did not dispatch `binbraco:before-render` and `binbraco:rendered`. It does now;
+  a page that reloads dispatches only `binbraco:before-render`.
+- On one registrable domain, the `Sec-Fetch-Dest` guard below stopped a tab's page load from showing
+  the draft, but a Next soft navigation from that tab fetched with the cookie and did. Preview
+  responses send no referrer, so `readPreview` now also ignores a request referred by anything but
+  the backoffice; verified live, a soft navigation in a tab shows published content.
 
 Corrections found in Astro:
 
 - Reloading to render needed a protocol change, the `reload` capability: a `render` posted while
   the frame reloads is lost, so the reloaded page's `hello` completes the render in flight and the
-  backoffice holds one render at a time. See `docs/frontend-protocol.md`. If the reloaded page never
-  says hello, such as a server error page, the backoffice waits on it silently.
+  backoffice holds one render at a time. See `docs/frontend-protocol.md`. A reload that loads but
+  sends no hello within five seconds, such as onto a server error page, shows the Visual tab's error;
+  a later hello clears it.
 - Islands need waiting for, as Next's client components do: Page Check's marks in an island that is
   still hydrating cause a mismatch, so the preview script connects after load-time islands hydrate.
 - Where the CMS and site share a site, the frame's partitioned cookie is also sent on a top-level
   visit in the editor's browser, which then got the draft. `readPreview` now ignores requests with
-  `Sec-Fetch-Dest: document`. A browser without fetch metadata still sends the draft there.
+  `Sec-Fetch-Dest: document`, and requests referred by anything but the backoffice. A browser
+  without fetch metadata still gets the draft on a page load in a tab.
 
 Exit: the same checklist as phase 4 on both, with Next using server components and Astro using one
 React island.
