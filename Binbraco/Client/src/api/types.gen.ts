@@ -9,11 +9,13 @@ export type CreateVisualEditorSessionRequest = {
     culture?: null | string;
     name: string;
     values: Array<VisualEditorPropertyValue>;
+    frame: boolean;
 };
 
 export type CreateVisualEditorSessionResponse = {
-    url: string;
-    publishedUrl?: string | null;
+    url: null | string;
+    publishedUrl: null | string;
+    frontendOrigin: null | string;
 };
 
 export type VisualEditorPropertyValue = {

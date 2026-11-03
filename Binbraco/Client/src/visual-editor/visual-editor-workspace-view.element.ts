@@ -98,6 +98,7 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
   #refreshTimer?: number;
   #refreshAbort?: AbortController;
   #connected = false;
+  #frameOrigin = location.origin;
   #renderSeq = 0;
   #pendingRender?: string;
   #history = new EditHistory<Array<DocumentValue>>();
@@ -231,14 +232,9 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
     return this.shadowRoot?.querySelector("iframe") ?? undefined;
   }
 
-  /** A Razor page is on this origin; a headless frontend is on its own. */
-  #frameOrigin() {
-    return new URL(this._frameUrl!, location.href).origin;
-  }
-
   #post(message: BackofficeMessage) {
     if (this.#connected) {
-      this.#frame()?.contentWindow?.postMessage(envelope(message), this.#frameOrigin());
+      this.#frame()?.contentWindow?.postMessage(envelope(message), this.#frameOrigin);
     }
   }
 
@@ -408,15 +404,19 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
           culture,
           name: this.#name,
           values: this.#visibleValues().map(({ alias, value }) => ({ alias, value })),
+          frame: !this._frameUrl,
         },
       });
 
+      // A Razor page is on this origin and a headless frontend on its own. A headless frame URL
+      // spends a ticket, so it is asked for only when the frame first loads.
       this.#publishedUrl = data.publishedUrl;
-      if (this._frameUrl) {
-        this.#render(data.url);
-      } else {
-        this._frameUrl = data.url;
+      this.#frameOrigin = data.frontendOrigin ?? location.origin;
+      if (!this._frameUrl) {
+        this._frameUrl = data.url ?? undefined;
         this._message = undefined;
+      } else if (data.url) {
+        this.#render(data.url);
       }
     } catch (error) {
       if (abort.signal.aborted) {
@@ -433,7 +433,7 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
   /** A Razor page is served from here, so the page client goes in from here and templates need nothing added. */
   #onFrameLoad(event: Event) {
     const page = (event.target as HTMLIFrameElement).contentDocument;
-    if (page && this.#frameOrigin() === location.origin) {
+    if (page && this.#frameOrigin === location.origin) {
       const script = page.createElement("script");
       script.type = "module";
       script.src = PAGE_CLIENT_URL;
@@ -443,7 +443,7 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
 
   #onMessage = (event: MessageEvent) => {
     const frame = this.#frame();
-    const message = frame && receive<PageMessage>(event, frame.contentWindow, this.#frameOrigin());
+    const message = frame && receive<PageMessage>(event, frame.contentWindow, this.#frameOrigin);
     if (!message) {
       return;
     }
