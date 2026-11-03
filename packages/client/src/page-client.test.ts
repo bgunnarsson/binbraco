@@ -255,6 +255,19 @@ describe("block outline", () => {
     expect(handlers.onBlockAction).toHaveBeenLastCalledWith("add-below", "a");
   });
 
+  it("offers to show the block in its block list", () => {
+    document.documentElement.querySelectorAll("[data-binbraco-outline], [data-binbraco-add], [data-binbraco-toolbar]").forEach((old) => old.remove());
+    document.body.innerHTML = '<div data-binbraco-block="a"></div>';
+    const handlers = { canEditBlock: () => true, onBlockAction: vi.fn() } as unknown as FrameHandlers;
+    connectFrame(document, handlers);
+    const list = document.querySelector<HTMLElement>('[data-binbraco-toolbar] [aria-label="Show in block list"]')!;
+    list.addEventListener("click", (event) => event.stopPropagation());
+
+    hover(document.querySelector("[data-binbraco-block]")!);
+    list.click();
+    expect(handlers.onBlockAction).toHaveBeenLastCalledWith("list", "a");
+  });
+
   it("follows the block when something inside the page scrolls", () => {
     document.documentElement.querySelectorAll("[data-binbraco-outline], [data-binbraco-add], [data-binbraco-toolbar]").forEach((old) => old.remove());
     document.body.innerHTML = '<main><div data-binbraco-block="a"></div></main>';

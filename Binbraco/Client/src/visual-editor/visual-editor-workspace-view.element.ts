@@ -48,7 +48,7 @@ import {
 import { dictionaryEditSteps, editDictionaryItem } from "./dictionary-edit.js";
 import { EditHistory } from "./edit-history.js";
 import { loadHidden, saveHidden, setTreeHidden, type Side } from "./focus-mode.js";
-import { addBlockAfter, addBlockBefore, openBlock, revealField, showBlock, showField } from "./form-navigation.js";
+import { addBlockAfter, addBlockBefore, openBlock, revealBlock, revealField, showBlock, showField } from "./form-navigation.js";
 import { mediaReferences } from "./media-fields.js";
 import { createRichTextEditor, findBlockDataType, loadRichTextConfiguration, type RichTextConfiguration } from "./rich-text-editor.js";
 import { placeToolbar } from "./preview-frame.js";
@@ -348,13 +348,33 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
       return;
     }
 
-    const changes: Record<Exclude<BlockAction, "add-above" | "add-below">, (value: BlockValue) => BlockValue> = {
+    if (action === "list") {
+      await this.#showInList(found.value, blockKey);
+      return;
+    }
+
+    const changes: Record<Exclude<BlockAction, "list" | "add-above" | "add-below">, (value: BlockValue) => BlockValue> = {
       up: (value) => moveBlock(value, blockKey, -1),
       down: (value) => moveBlock(value, blockKey, 1),
       duplicate: (value) => duplicateBlock(value, blockKey),
       remove: (value) => removeBlock(value, blockKey),
     };
     this.#setValue(found.alias, changes[action](found.value));
+  }
+
+  /** A nested block's list is in its holder's editor, which opens over the preview, so only a list in the form needs the form back. */
+  async #showInList(value: BlockValue, blockKey: string) {
+    const chain = blockChain(value, blockKey);
+    if (!this._form || !chain) {
+      return;
+    }
+
+    if (chain.length === 1 && this._formHidden) {
+      this.#setFormFloating(true);
+      await this.updateComplete;
+    }
+    await this.#showBlock(this._form, chain[0].blockKey);
+    await revealBlock(this._form, chain);
   }
 
   #moveBlock(blockKey: string, targetKey: string, position: DropPosition) {

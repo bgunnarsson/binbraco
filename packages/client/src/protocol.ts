@@ -20,7 +20,7 @@ export type Capability = "rich-text" | "dictionary" | "changes" | "reload";
 
 export type FrameTarget = { blockKey?: string; alias?: string };
 export type FieldValue = { blockKey?: string; alias: string; value: string };
-export type BlockAction = "up" | "down" | "duplicate" | "add-above" | "add-below" | "remove";
+export type BlockAction = "list" | "up" | "down" | "duplicate" | "add-above" | "add-below" | "remove";
 export type DropPosition = "before" | "after";
 
 /** What can be edited on the page, pushed on every value change so the page can answer clicks itself. */

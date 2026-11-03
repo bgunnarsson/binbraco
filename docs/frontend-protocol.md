@@ -122,7 +122,7 @@ render (see Text below).
 | `outside-click` | none | A click on the page outside whatever is being edited |
 | `text-input` | `target`, `text: string` | Each change while plain text is edited in place, and the original text on Escape |
 | `text-edit-end` | none | Editing in place has ended |
-| `block-action` | `action`, `blockKey: string` | A toolbar button. `action` is `up`, `down`, `duplicate`, `remove`, `add-above` or `add-below` |
+| `block-action` | `action`, `blockKey: string` | A toolbar button. `action` is `list`, `up`, `down`, `duplicate`, `remove`, `add-above` or `add-below` |
 | `block-move` | `blockKey`, `targetKey: string`, `position: "before" \| "after"` | A block dragged by its handle and dropped beside another. Only a target in the same list moves it |
 | `undo`, `redo` | none | Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z on the page |
 | `rendered` | `seq: number`, `ok: boolean` | The render with this sequence number has finished, or failed |

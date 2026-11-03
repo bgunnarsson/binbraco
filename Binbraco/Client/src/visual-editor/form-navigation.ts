@@ -37,14 +37,17 @@ function findProperty(root: ParentNode, alias: string) {
  * switched to, the property renders a frame or two before its editor's input, so the input is waited for.
  */
 async function revealProperty(property: HTMLElement) {
-  property.scrollIntoView({ behavior: "smooth", block: "center" });
-  property.animate(
+  highlight(property);
+  const input = await waitFor(() => findDeep(property.shadowRoot ?? property, (element) => element.matches("input, textarea, select, [contenteditable=true]")));
+  input?.focus({ preventScroll: true });
+}
+
+function highlight(element: HTMLElement) {
+  element.scrollIntoView({ behavior: "smooth", block: "center" });
+  element.animate(
     [{ backgroundColor: "var(--uui-color-focus)" }, { backgroundColor: "transparent" }],
     { duration: 900, easing: "ease-out" },
   );
-
-  const input = await waitFor(() => findDeep(property.shadowRoot ?? property, (element) => element.matches("input, textarea, select, [contenteditable=true]")));
-  input?.focus({ preventScroll: true });
 }
 
 /** The data-mark of the tab showing a container: a group sits under its tab, or on the root tab. */
@@ -160,6 +163,15 @@ export async function openBlock(form: HTMLElement, chain: BlockChain, alias?: st
   const property = modal && alias ? await findOnTab(modal.root, modal.structure, alias, () => findProperty(modal.root, alias)) : undefined;
   if (property) {
     await revealProperty(property);
+  }
+}
+
+/** Brings a block's entry into view in the list holding it, opening the editors of the blocks that hold that list. */
+export async function revealBlock(form: HTMLElement, chain: BlockChain) {
+  const root = await openHolders(form, chain);
+  const entry = root && (await waitFor(() => findEntry(root, chain[chain.length - 1].blockKey)));
+  if (entry) {
+    highlight(entry);
   }
 }
 

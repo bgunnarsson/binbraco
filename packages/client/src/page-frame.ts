@@ -41,6 +41,7 @@ export type FrameHandlers = {
 };
 
 const BLOCK_BUTTONS: Array<{ action: BlockAction; label: string; icon: string }> = [
+  { action: "list", label: "Show in block list", icon: "☰" },
   { action: "up", label: "Move up", icon: "↑" },
   { action: "down", label: "Move down", icon: "↓" },
   { action: "duplicate", label: "Duplicate", icon: "⧉" },
