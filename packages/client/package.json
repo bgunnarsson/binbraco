@@ -1,14 +1,29 @@
 {
   "name": "@binbraco/client",
-  "private": true,
   "version": "0.0.0",
+  "description": "The page side of Binbraco's visual editor, and the markers and preview connection for headless frontends.",
   "type": "module",
+  "files": [
+    "dist"
+  ],
   "exports": {
     ".": "./src/index.ts",
     "./razor": "./src/razor.ts"
   },
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./razor": {
+        "types": "./dist/razor.d.ts",
+        "default": "./dist/razor.js"
+      }
+    }
+  },
   "scripts": {
-    "build": "tsc",
+    "build": "tsc && tsc -p tsconfig.build.json",
     "test": "vitest run"
   },
   "devDependencies": {
