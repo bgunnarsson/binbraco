@@ -12,7 +12,7 @@ the Visual tab in `Binbraco/Client`. The types below are in `packages/client/src
 | Frontend | How the page client starts | Backoffice origin it talks to |
 | --- | --- | --- |
 | Razor | The Visual tab injects `/App_Plugins/Binbraco/page-client.js` as a module script into the frame when it loads. Templates need nothing added | The page's own origin, since the CMS serves both |
-| Headless | The frontend imports `@binbraco/client` and calls `connectPage` (phase 4) | `backofficeOrigin` from the ticket exchange in `preview-api.md` |
+| Headless | The frontend calls `connect` from `@binbraco/client`, or renders `BinbracoPreview` from `@binbraco/react`. It spends the ticket, shows the draft, then calls `connectPage` | `backofficeOrigin` from the ticket exchange in `preview-api.md` |
 
 The Razor build is the `@binbraco/client/razor` entry. It is the only one that bundles Idiomorph; the
 package's main entry does not import it.
@@ -137,7 +137,7 @@ type PageChange = { kind: "added" | "changed" | "moved" | "removed"; label: stri
 | --- | --- | --- |
 | `connected` | `state: EditorState` | The reply to `hello` |
 | `state` | `state: EditorState` | Every value change |
-| `render` | `seq: number`, `url: string` | The draft has changed: re-render. `url` is the page's preview URL |
+| `render` | `seq: number`, `url: string` | The draft has changed: re-render. `url` is the page's preview URL; for a headless page, its frame URL without the ticket |
 | `inspect` | `publishedUrl: string \| null` | Run Page Check and find images. With a URL, also compare with the published page there and mark the differences; with `null`, clear the marks |
 | `show` | `elementId: string` | Scroll to and flash the element a panel item points at |
 
@@ -157,7 +157,10 @@ The backoffice ignores a `rendered` whose `seq` is not the latest it sent. For t
 or clears its error and sends `inspect`.
 
 Razor fetches `url` and morphs the body's children in with Idiomorph, then copies the title. A
-headless page re-reads its draft through the preview API instead, as its adapter does (phase 4).
+headless page ignores `url`: it reads the draft again through the preview API with the credential it
+holds, hands it to the app, and reports `rendered` once the app says it shows it. In React that is
+after the provider's state has committed. If text is being edited in place when the draft arrives,
+the draft is dropped and `rendered` still sent, as on Razor.
 
 ## Text
 
