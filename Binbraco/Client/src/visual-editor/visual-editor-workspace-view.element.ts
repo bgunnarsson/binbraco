@@ -597,17 +597,23 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
       await this.#showBlock(this._form, chain[0].blockKey);
       await openBlock(this._form, chain, alias);
     } else if (alias) {
-      if (this._formHidden) {
-        this.#setFormFloating(true);
-        await this.updateComplete;
-      }
+      await this.#showForm();
       await showField(this._form, this.#workspace?.structure, alias);
       await revealField(this._form, alias);
     }
   }
 
-  #showBlock(form: HTMLElement, blockKey: string) {
-    return showBlock(form, this.#workspace?.structure, blockKey, blockProperty(this.#visibleValues(), blockKey));
+  /** A hidden form's blocks and fields are not reachable until it shows, so it comes back over the preview. */
+  async #showForm() {
+    if (this._formHidden) {
+      this.#setFormFloating(true);
+      await this.updateComplete;
+    }
+  }
+
+  async #showBlock(form: HTMLElement, blockKey: string) {
+    await this.#showForm();
+    await showBlock(form, this.#workspace?.structure, blockKey, blockProperty(this.#visibleValues(), blockKey));
   }
 
   async #richTextConfiguration({ blockKey, alias }: FrameTarget) {
