@@ -73,6 +73,15 @@ describe("readPreview", () => {
     expect(readPreview(request("document"))).toBeUndefined();
   });
 
+  it("finds none for a request referred by anything but the backoffice, as a client-side navigation in a tab is", () => {
+    const cookie = `${PREVIEW_COOKIE}=${encodeURIComponent(JSON.stringify(GRANT))}`;
+    const request = (referrer: string) => new Request("https://site.test/about", { headers: { Cookie: cookie, Referer: referrer } });
+
+    expect(readPreview(request("https://site.test/"))).toBeUndefined();
+    expect(readPreview(request("https://elsewhere.test/"))).toBeUndefined();
+    expect(readPreview(request("https://backoffice.test/umbraco/"))).toEqual(GRANT);
+  });
+
   it("has nothing for a request without the cookie, or with one it cannot read", () => {
     expect(readPreview(new Request("https://site.test/"))).toBeUndefined();
     expect(readPreview(new Request("https://site.test/", { headers: { Cookie: `${PREVIEW_COOKIE}=%7Bbroken` } }))).toBeUndefined();

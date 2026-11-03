@@ -53,7 +53,8 @@ export async function enterPreview(request: Request, cms: string): Promise<Respo
  * The grant a preview request carries, or undefined for every other request. When the CMS and the
  * site share a site, such as `cms.example.is` and `www.example.is`, the frame's partition is the
  * site's own, so the editor's browser sends the cookie when it opens the site itself too. A request
- * for a top-level document is therefore never a preview.
+ * for a top-level document is therefore never a preview, and neither is one referred by anything
+ * but the backoffice, such as a client-side navigation in a tab: preview pages send no referrer.
  */
 export function readPreview(request: Request): PreviewGrant | undefined {
   if (request.headers.get("Sec-Fetch-Dest") === "document") {
@@ -65,7 +66,7 @@ export function readPreview(request: Request): PreviewGrant | undefined {
     if (name === PREVIEW_COOKIE) {
       try {
         const grant = JSON.parse(decodeURIComponent(value.join("="))) as Partial<PreviewGrant>;
-        if (typeof grant.credential === "string" && typeof grant.backofficeOrigin === "string") {
+        if (typeof grant.credential === "string" && typeof grant.backofficeOrigin === "string" && referredBy(request, grant.backofficeOrigin)) {
           return { credential: grant.credential, backofficeOrigin: grant.backofficeOrigin };
         }
       } catch {
@@ -75,4 +76,9 @@ export function readPreview(request: Request): PreviewGrant | undefined {
   }
 
   return undefined;
+}
+
+function referredBy(request: Request, backofficeOrigin: string) {
+  const referrer = request.headers.get("Referer");
+  return referrer === null || (URL.canParse(referrer) && new URL(referrer).origin === backofficeOrigin);
 }
