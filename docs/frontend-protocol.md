@@ -1,0 +1,197 @@
+# Visual editor: frontend protocol
+
+How the Visual tab in the backoffice and the page in its frame talk to each other: the attributes a
+page is marked with, and the messages between the two. This is protocol version **1**. The HTTP
+side for headless frontends, including how a page gets its draft, is in `preview-api.md`.
+
+The page side is the page client in `@binbraco/client` (`packages/client`). The backoffice side is
+the Visual tab in `Binbraco/Client`. The types below are in `packages/client/src/protocol.ts`.
+
+## Loading the page client
+
+| Frontend | How the page client starts | Backoffice origin it talks to |
+| --- | --- | --- |
+| Razor | The Visual tab injects `/App_Plugins/Binbraco/page-client.js` as a module script into the frame when it loads. Templates need nothing added | The page's own origin, since the CMS serves both |
+| Headless | The frontend imports `@binbraco/client` and calls `connectPage` (phase 4) | `backofficeOrigin` from the ticket exchange in `preview-api.md` |
+
+The Razor build is the `@binbraco/client/razor` entry. It is the only one that bundles Idiomorph; the
+package's main entry does not import it.
+
+## Markers
+
+A frontend marks what can be edited with these attributes. Razor's tag helpers add them only inside
+the Visual tab's frame, so the public site's markup has none.
+
+| Attribute | On | Value | Razor |
+| --- | --- | --- | --- |
+| `data-binbraco-field` | An element showing a property | The property alias | `<bb-field alias="…">` |
+| `data-binbraco-block` | The root element of a block | The block's content key, a lowercase GUID | `<bb-block key="…">` |
+| `data-binbraco-dictionary` | An element showing a dictionary item | The item's own key, without its parent path | `bb-dictionary="…"` on any element |
+
+A field inside a block belongs to that block. The field that holds a block list is not a field of the
+blocks inside it.
+
+The page client adds these itself. A frontend must not set them, and comparisons ignore them:
+
+| Attribute | Meaning |
+| --- | --- |
+| `data-binbraco-media` | An unmarked element that shows a picked image; the value is the field's alias |
+| `data-binbraco-change` | Marked by Changes: `added`, `changed` or `moved` |
+| `data-binbraco-id` | A name for an element a Page Check or Changes item points at |
+| `data-binbraco-toolbar`, `data-binbraco-outline`, `data-binbraco-add` | The block toolbar, its outline and its + buttons, appended to `<html>` beside the body |
+
+## Transport
+
+Every message goes through `window.postMessage`, Razor included, so there is one transport to keep
+working. The page posts to `window.parent`; the backoffice posts to the frame's `contentWindow`.
+
+- **Target origin.** Each side passes the other's exact origin as `targetOrigin`, never `*`.
+- **Receiving.** Each side accepts a message only when `event.source` is the other window and
+  `event.origin` is the other's origin. Either check alone is not enough: the origin alone lets
+  another frame on the same site talk, and the source alone a frame that has navigated elsewhere.
+- **Envelope.** Every message is a plain object with a `type`, its payload fields, and
+  `binbraco: <protocol version>`. Data without a numeric `binbraco` and a string `type` is not a
+  protocol message and is ignored.
+- **Versions.** A message for another version is ignored, except `hello`: the backoffice then shows
+  the editor that the page and the backoffice speak different versions. The version changes only
+  when a message changes shape or meaning; adding a capability does not change it.
+
+Everything in a message is structured-cloneable plain data. Elements never cross: a panel item
+points at an element by its `data-binbraco-id`.
+
+## Handshake
+
+1. The page client starts and posts `hello` with its capabilities.
+2. The backoffice replies `connected` with the editor state.
+3. If the backoffice asked for a render before the page was connected, it sends that render now.
+4. The backoffice sends `inspect`.
+
+A page that loads again, such as after a frame reload, sends `hello` again and gets everything
+afresh. Until the first `hello` the backoffice sends nothing.
+
+### Capabilities
+
+Beyond what every page can do, a page lists what it supports. The backoffice hides or reroutes the
+rest.
+
+| Capability | Razor | Headless | Without it |
+| --- | --- | --- | --- |
+| `rich-text` | Yes | No | Rich text opens the form. The backoffice pushes no `markup` |
+| `dictionary` | Yes | No | Dictionary clicks are ignored; the Delivery API does not serve dictionary items |
+| `changes` | Yes | Not yet (phase 6) | The Changes button is hidden |
+
+Every page selects targets, shows the block toolbar, edits plain text in place, sends undo and redo,
+runs Page Check and finds images.
+
+## Editor state
+
+The page answers hovers and clicks from state the backoffice pushes, so nothing waits on a reply.
+The backoffice sends the whole state in `connected` and again in `state` on every value change.
+
+```ts
+type FieldValue = { blockKey?: string; alias: string; value: string };
+
+type EditorState = {
+  texts: Array<FieldValue>;   // plain text values on the document and in its top-level blocks
+  markup: Array<FieldValue>;  // rich text markup safe to edit in place; empty without "rich-text"
+  blocks: Array<string>;      // block keys the toolbar may act on
+  media: Array<{ blockKey?: string; alias: string; path: string }>; // picked images and their paths
+};
+```
+
+For a user who may not update the document, `texts`, `markup` and `blocks` are empty, so nothing on
+the page offers editing. `media` is sent with the paths the backoffice has resolved so far, and sent
+again once newly picked media are resolved.
+
+When `state` changes a text, the page patches it in where it shows the old value, ahead of the next
+render (see Text below).
+
+## Messages from the page
+
+| `type` | Payload | When |
+| --- | --- | --- |
+| `hello` | `capabilities: Capability[]` | The page client has started |
+| `select` | `target: { blockKey?, alias? }` | A click on something that cannot be edited in place: open it in the form |
+| `dictionary` | `key: string` | A click on a dictionary item |
+| `rich-text` | `target`, `elementId: string` | A click on rich text the state lists. The element is already `contenteditable` |
+| `outside-click` | none | A click on the page outside whatever is being edited |
+| `text-input` | `target`, `text: string` | Each change while plain text is edited in place, and the original text on Escape |
+| `text-edit-end` | none | Editing in place has ended |
+| `block-action` | `action`, `blockKey: string` | A toolbar button. `action` is `up`, `down`, `duplicate`, `remove`, `add-above` or `add-below` |
+| `undo`, `redo` | none | Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z on the page |
+| `rendered` | `seq: number`, `ok: boolean` | The render with this sequence number has finished, or failed |
+| `inspected` | `issues: PageIssue[]`, `changes: PageChange[] \| null` | Results of an `inspect`. `changes` is `null` when the published page could not be fetched |
+
+A target's `blockKey` is the block the click was in; its `alias` is the field, or absent when the
+click was on the block itself. The backoffice ignores `text-input` and `block-action` from a page
+whose user may not update the document, whatever the page sent.
+
+```ts
+type PageIssue = { severity: "error" | "warning"; message: string; elementId?: string };
+type PageChange = { kind: "added" | "changed" | "moved" | "removed"; label: string; elementId?: string };
+```
+
+## Messages from the backoffice
+
+| `type` | Payload | When |
+| --- | --- | --- |
+| `connected` | `state: EditorState` | The reply to `hello` |
+| `state` | `state: EditorState` | Every value change |
+| `render` | `seq: number`, `url: string` | The draft has changed: re-render. `url` is the page's preview URL |
+| `inspect` | `publishedUrl: string \| null` | Run Page Check and find images. With a URL, also compare with the published page there and mark the differences; with `null`, clear the marks |
+| `show` | `elementId: string` | Scroll to and flash the element a panel item points at |
+
+## Rendering
+
+The backoffice debounces edits, posts the session, and sends `render` with a sequence number that
+goes up by one each time. The page:
+
+- aborts a render still in progress when a newer one arrives, and reports only the latest one;
+- must not replace an element while something is `contenteditable`, because that takes the caret.
+  Razor skips the morph and still reports `rendered`; the edit's end schedules a fresh render;
+- dispatches `binbraco:before-render` and `binbraco:rendered` on `document` around the change, for
+  site scripts that need to re-initialise;
+- posts `rendered` with the same `seq`, with `ok: false` if the render failed.
+
+The backoffice ignores a `rendered` whose `seq` is not the latest it sent. For the latest, it shows
+or clears its error and sends `inspect`.
+
+Razor fetches `url` and morphs the body's children in with Idiomorph, then copies the title. A
+headless page re-reads its draft through the preview API instead, as its adapter does (phase 4).
+
+## Text
+
+These rules keep in-place editing safe on a page whose DOM a framework such as React owns. They
+apply to Razor too.
+
+- **One Text node.** Text is edited in place only when the element's text is exactly one Text node
+  and matches the stored value, ignoring surrounding whitespace. Anything else, such as
+  `{title}{suffix}` or a badge beside the title, opens the form. The check uses `nodeType`, not
+  `instanceof Text`, because the code may run in another window's realm.
+- **Keep the node.** Editing in place and patching set the Text node's `nodeValue`. Typing may
+  replace the node, as select-all and Delete does, so on blur and on Escape the original node is put
+  back with `replaceChildren`, holding the typed text or, on Escape, the text shown before the edit.
+- **Write back.** A framework skips a render whose value has not changed, so after an undo the typed
+  text would stay. The page remembers what was rendered into each node it changed and the stored
+  value it showed; when pushed state returns to that value, it writes the rendered text back. A node
+  the framework has rendered over since is remembered afresh.
+
+## Inspection
+
+On `inspect` the page runs Page Check on itself, fetches and compares the published page when given
+one, marks the changes and finds images, then posts `inspected`. Changes compares without image
+markers, because only the draft has them. A newer `inspect` aborts an older one, so only the latest
+result is sent.
+
+Images are also found again, debounced, when the window resizes and when a `MutationObserver` on the
+body sees elements added or removed or a `src` or `srcset` change, because markers can appear after
+data loads and frameworks swap images in place. Nothing is marked while something is
+`contenteditable`.
+
+## Rich text in place
+
+The one exception to the transport. Tiptap and the backoffice's editor extensions run in the
+backoffice, so for a page with `rich-text` the backoffice finds the element named in `rich-text` in
+the frame's document and mounts the editor on it directly. This needs the frame to be same-origin,
+which only Razor is. Everything else in the backoffice touches the frame only to `postMessage` to it
+and to give it focus.
