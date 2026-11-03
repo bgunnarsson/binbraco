@@ -317,8 +317,29 @@ Corrections:
       back, and `previewHeaders(grant)` gives `frame-ancestors` and `no-store`. `connectRendered` in
       the main entry connects a server-rendered page, given `backofficeOrigin` and a `render` that
       settles once the new draft shows.
-- [ ] `@binbraco/react/next` and the Astro helper with frame reload and scroll restore.
-- [ ] `examples/next` and `examples/astro`.
+- [ ] `@binbraco/react/next` and `examples/next`.
+- [x] Astro with frame reload and scroll restore, and `examples/astro`. No Astro package was needed:
+      the example uses `@binbraco/client` and its `/server` entry directly, and `connectRendered`
+      without a `render` reloads.
+
+Status (Astro): verified in Chromium against a CMS copy. Frame load through the redirect, selection,
+text in place and from the form, block actions with undo and redo keeping scroll, bursts of edits
+faster than the reload, Page Check after reloads, links, a spent ticket, published content outside
+the frame, a hydrated island, an unpublished document, and the Razor Visual tab unchanged. Not
+verified: real Safari and Firefox, a production build serving `/css` and `/media` (proxied in dev
+only), and islands hydrating on `client:visible` or `client:idle`.
+
+Corrections found in Astro:
+
+- Reloading to render needed a protocol change, the `reload` capability: a `render` posted while
+  the frame reloads is lost, so the reloaded page's `hello` completes the render in flight and the
+  backoffice holds one render at a time. See `docs/frontend-protocol.md`. If the reloaded page never
+  says hello, such as a server error page, the backoffice waits on it silently.
+- Islands need waiting for, as Next's client components do: Page Check's marks in an island that is
+  still hydrating cause a mismatch, so the preview script connects after load-time islands hydrate.
+- Where the CMS and site share a site, the frame's partitioned cookie is also sent on a top-level
+  visit in the editor's browser, which then got the draft. `readPreview` now ignores requests with
+  `Sec-Fetch-Dest: document`. A browser without fetch metadata still sends the draft there.
 
 Exit: the same checklist as phase 4 on both, with Next using server components and Astro using one
 React island.
