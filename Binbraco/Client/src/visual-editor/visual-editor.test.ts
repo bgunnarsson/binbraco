@@ -144,6 +144,22 @@ describe("renders sent to the page", () => {
     expect(renders.connect(true)).toBe(false);
   });
 
+  it("knows when a reloading page owes it a hello", () => {
+    const renders = new RenderQueue();
+    expect(renders.reloading).toBe(false);
+    renders.connect(true);
+    expect(renders.reloading).toBe(false);
+    renders.request("/");
+    expect(renders.reloading).toBe(true);
+    renders.connect(true);
+    expect(renders.reloading).toBe(false);
+
+    const inPlace = new RenderQueue();
+    inPlace.connect(false);
+    inPlace.request("/");
+    expect(inPlace.reloading).toBe(false);
+  });
+
   it("goes on to the next render when a reloading page answers without reloading", () => {
     const renders = new RenderQueue();
     renders.connect(true);

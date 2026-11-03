@@ -23,6 +23,11 @@ export class RenderQueue {
     return { seq: ++this.#seq, url };
   }
 
+  /** Whether a page that renders by reloading has been sent a render and has not said hello since. */
+  get reloading() {
+    return this.#reloads && this.#waitingForHello && this.#seq > 0;
+  }
+
   /** The page has said hello. True when that completes a render the page reloaded for. */
   connect(reloads: boolean) {
     const reloaded = this.#waitingForHello && this.#seq > 0;

@@ -50,6 +50,8 @@ import { placeToolbar } from "./preview-frame.js";
 import { RenderQueue, type Render } from "./render-queue.js";
 
 const REFRESH_DELAY = 250;
+/** How long a page that reloaded to render has to say hello once loaded, before it counts as failed. */
+const RELOAD_HELLO_TIMEOUT = 5000;
 const PAGE_CLIENT_URL = "/App_Plugins/Binbraco/page-client.js";
 const CONTENT_EDITOR_VIEW = "Umb.WorkspaceView.Document.Edit";
 
@@ -98,6 +100,7 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
   #values: Array<DocumentValue> = [];
   #name = "";
   #refreshTimer?: number;
+  #reloadTimer?: number;
   #refreshAbort?: AbortController;
   #connected = false;
   #frameOrigin = location.origin;
@@ -161,6 +164,7 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
     this.#endRichText();
     window.removeEventListener("message", this.#onMessage);
     window.clearTimeout(this.#refreshTimer);
+    window.clearTimeout(this.#reloadTimer);
     this.#refreshAbort?.abort();
   }
 
@@ -441,6 +445,16 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
 
   /** A Razor page is served from here, so the page client goes in from here and templates need nothing added. */
   #onFrameLoad(event: Event) {
+    // A reload that ends on an error page brings no page client, so no hello would ever come.
+    if (this.#renders.reloading) {
+      window.clearTimeout(this.#reloadTimer);
+      this.#reloadTimer = window.setTimeout(() => {
+        if (this.#renders.reloading) {
+          this._message = "The preview could not be rendered. Reload the page to try again.";
+        }
+      }, RELOAD_HELLO_TIMEOUT);
+    }
+
     const page = (event.target as HTMLIFrameElement).contentDocument;
     if (page && this.#frameOrigin === location.origin) {
       const script = page.createElement("script");
@@ -531,6 +545,7 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
    * page that reloads to render has rendered by the time it says hello again.
    */
   #connect(capabilities: Array<Capability>) {
+    window.clearTimeout(this.#reloadTimer);
     this.#connected = true;
     this._capabilities = capabilities;
     if (this.#renders.connect(capabilities.includes("reload"))) {
