@@ -40,8 +40,10 @@ sets `X-Forwarded-Proto`, because the backoffice cannot frame an HTTP page.
 
 The cookie is partitioned by the backoffice's site, so it keeps the preview inside the frame only
 when the site is on another site than the backoffice. With both on `localhost`, as here, or on one
-registrable domain, the editor's own browser also sends it to the site opened in a tab, which then
-shows the draft until the session expires.
+registrable domain, the editor's own browser also sends it to the site opened in a tab. A page
+loaded in a tab is never a preview, because `readPreview` ignores top-level document requests, but
+client-side navigations from that page fetch with the cookie and show the draft until the session
+expires.
 
 Markers come from `bbField` and `bbBlock`, which add attributes only to the draft's stamped
 objects, so published pages have none. Navigation and project lists are always published content,

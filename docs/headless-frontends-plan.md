@@ -317,7 +317,10 @@ Corrections:
       back, and `previewHeaders(grant)` gives `frame-ancestors` and `no-store`. `connectRendered` in
       the main entry connects a server-rendered page, given `backofficeOrigin` and a `render` that
       settles once the new draft shows.
-- [ ] `@binbraco/react/next` and `examples/next`.
+- [x] `@binbraco/react/next` and `examples/next`: `binbracoProxy` for `proxy.ts`, `getDraft` for
+      server components, `<BinbracoPreview />` for the root layout. `render` settles when a fresh
+      per-render stamp from the server commits, so identical output still settles; refreshes run one
+      at a time.
 - [x] Astro with frame reload and scroll restore, and `examples/astro`. No Astro package was needed:
       the example uses `@binbraco/client` and its `/server` entry directly, and `connectRendered`
       without a `render` reloads.
@@ -328,6 +331,28 @@ faster than the reload, Page Check after reloads, links, a spent ticket, publish
 the frame, a hydrated island, an unpublished document, and the Razor Visual tab unchanged. Not
 verified: real Safari and Firefox, a production build serving `/css` and `/media` (proxied in dev
 only), and islands hydrating on `client:visible` or `client:idle`.
+
+Status (Next): verified in Chromium under `next dev` and `next build && next start` (behind a TLS
+proxy, since `next start` serves HTTP only), and re-run on the merged branch. Frame load, selection,
+text in place keeping its Text node, rich text opening the form, live typing, links, block actions
+with undo and redo, `rendered` arriving after the new output shows, a render with identical output,
+Page Check, found images, a spent ticket, published content outside the frame, an unpublished
+document. Not verified: real Safari and Firefox.
+
+Corrections found in Next:
+
+- The workspace packages export TypeScript sources with `.js` imports, which Turbopack does not
+  map, so the example aliases them to their `dist` builds and needs `pnpm build` first. A `source`
+  export condition would remove that.
+- Next's proxy fails on a relative redirect, so `binbracoProxy` makes `enterPreview`'s `Location`
+  absolute. `enterPreview` keeps it relative, since `request.url` behind a reverse proxy can be the
+  internal host.
+- The main `@binbraco/react` entry calls `createContext`, which a server component cannot import, so
+  `/next` re-exports `bbField` and `bbBlock`.
+- `connectRendered` does not dispatch `binbraco:before-render` and `binbraco:rendered`, which
+  `frontend-protocol.md` describes for headless pages.
+- On one registrable domain, the `Sec-Fetch-Dest` guard below stops a tab's page load from showing
+  the draft, but a Next soft navigation from that tab fetches with the cookie and does.
 
 Corrections found in Astro:
 
