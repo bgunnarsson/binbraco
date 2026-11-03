@@ -70,6 +70,7 @@ const FRAME_STYLES = `
     position: fixed;
     z-index: 2147483647;
     display: none;
+    flex-direction: column;
     transform: translateX(-100%);
     background: #3544b1;
     border-radius: 4px;
@@ -183,7 +184,8 @@ function createToolbar(page: Document, handlers: FrameHandlers) {
     outline.style.display = "block";
     toolbar.style.left = `${bounds.right - 8}px`;
     toolbar.style.top = `${Math.max(bounds.top, 0) + 8}px`;
-    toolbar.style.display = "block";
+    // A column whatever room the block leaves: a fixed box shrinks to the space right of its left edge.
+    toolbar.style.display = "flex";
 
     const center = bounds.left + bounds.width / 2;
     addAbove.style.left = `${center}px`;
