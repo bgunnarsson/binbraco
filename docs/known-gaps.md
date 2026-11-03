@@ -30,16 +30,9 @@ What the Visual tab does not do yet, most significant first.
 
 - **Only the edited document is overlaid.** Other pages in the preview, such as a linked page or a
   project card, show their published version.
-- **A refresh wipes content that scripts built.** The morph returns each element to the server's
-  HTML but keeps the element, so a script that tracks what it mounted sees no change, and inline
-  scripts don't run again. On eimskip, MFN widgets lose their charts and tables, and `bin-get` targets
-  such as the sailing schedule list go back to empty placeholders. Swiper, its image gallery and
-  YouTube embeds survive. Either the morph leaves an opted-out element alone, or the site re-mounts on
-  `binbraco:rendered`. Eimskip's `legacy()` features have no teardown, so re-mounting them would bind
-  their listeners twice.
-- **A refresh brings `<noscript>` content to life.** The fetched page is parsed with scripting off,
-  so a `<noscript>` element's children are real elements, and the morph puts them in the page. On
-  eimskip that starts Google Tag Manager's fallback iframe in the editor's preview.
+- **An edit inside script-built content resets it.** A refresh leaves alone whatever the server
+  renders as it did last time, but an element whose own markup changed goes back to the server's, and
+  inline scripts don't run again. A site that needs to mount it again can do so on `binbraco:rendered`.
 - **A document that redirects previews somewhere else.** Umbraco follows `umbracoRedirect` before
   the template renders, so the frame shows the target, and a target on another domain loads that site.
   Eimskip's `AR_Frontpage` opens `www.eimskip.com` in production. Its `Redirect` template pages leave

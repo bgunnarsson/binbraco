@@ -281,8 +281,10 @@ describe("changed texts", () => {
 });
 
 describe("a Razor page", () => {
-  const razorPage = (body: string) => {
-    vi.stubGlobal("fetch", vi.fn(async () => new Response("<html><head><title>Fresh</title></head><body><h1>Rendered</h1></body></html>")));
+  /** Each fetch answers with the next of `served`, and the last one again once they run out. */
+  const razorPage = (body: string, served = ["<html><head><title>Fresh</title></head><body><h1>Rendered</h1></body></html>"]) => {
+    const responses = [...served];
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(responses.length > 1 ? responses.shift() : responses[0])));
     const window = new Window({ url: "https://cms.test/?binbraco-preview=x" });
     windows.push(window);
     // The page client parses in the page's own realm, as it does when it runs in the frame.
@@ -300,7 +302,15 @@ describe("a Razor page", () => {
       source: window as never,
     }));
 
-    return { page, events, posted, render };
+    const rendered = (seq: number) =>
+      vi.waitFor(() => expect(posted).toHaveBeenCalledWith(expect.objectContaining({ type: "rendered", seq }), "https://cms.test"));
+    const renderAgain = (seq: number) => window.dispatchEvent(new window.MessageEvent("message", {
+      data: envelope({ type: "render", seq, url: "/?binbraco-preview=x" }),
+      origin: "https://cms.test",
+      source: window as never,
+    }));
+
+    return { page, events, posted, render, rendered, renderAgain };
   };
 
   it("talks to its parent on its own origin, and fetches and morphs itself in", async () => {
@@ -323,5 +333,37 @@ describe("a Razor page", () => {
     await vi.waitFor(() => expect(posted).toHaveBeenCalledWith(expect.objectContaining({ type: "rendered", seq: 1 }), "https://cms.test"));
     expect(page.querySelector("h1")!.textContent).toBe("Old");
     expect(events).toEqual([]);
+  });
+
+  it("leaves alone what the server rendered as before, so what a script built on it stays", async () => {
+    const { page, rendered, renderAgain } = razorPage('<div id="chart"></div><h1>Old</h1>', [
+      '<html><body><div id="chart"></div><h1>Old</h1></body></html>',
+      '<html><body><div id="chart"></div><h1>New</h1></body></html>',
+      '<html><body><div id="chart"></div><h1>Newer</h1></body></html>',
+    ]);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    page.querySelector("#chart")!.innerHTML = "<svg></svg>";
+
+    renderAgain(1);
+    await rendered(1);
+    expect(page.body.innerHTML).toBe('<div id="chart"><svg></svg></div><h1>New</h1>');
+
+    renderAgain(2);
+    await rendered(2);
+    expect(page.body.innerHTML).toBe('<div id="chart"><svg></svg></div><h1>Newer</h1>');
+  });
+
+  it("morphs what the server renders differently, and keeps <noscript> content as text", async () => {
+    const { page, rendered, renderAgain } = razorPage('<div id="list">Loading</div>', [
+      '<html><body><div id="list">Loading</div></body></html>',
+      '<html><body><div id="list">Empty</div><noscript><iframe src="/tag"></iframe></noscript></body></html>',
+    ]);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    renderAgain(1);
+    await rendered(1);
+    expect(page.querySelector("#list")!.textContent).toBe("Empty");
+    expect(page.querySelector("noscript")!.children).toHaveLength(0);
+    expect(page.querySelector("iframe")).toBeNull();
   });
 });
