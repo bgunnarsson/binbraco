@@ -12,8 +12,8 @@ What the Visual tab does not do yet, most significant first.
   their temporary files into media, so the session keeps the stored value.
 
 - **Found images have limits.** An image used by two fields in one scope opens the first field.
-  A block's image needs the block's root to be `<bb-block>`, and images from image croppers or upload
-  fields are not found. A swapped image set in a stylesheet file does not
+  A block's image needs the block's root to be `<bb-block>`, and an image cropper's or upload field's
+  file is found only once saved. A swapped image set in a stylesheet file does not
   show in Changes.
 
 ## Preview

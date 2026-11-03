@@ -284,9 +284,9 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
   /** What the page may edit, so it can answer hovers and clicks without asking. */
   #editorState(): EditorState {
     const values = this.#visibleValues();
-    const media = mediaReferences(values).flatMap(({ blockKey, alias, mediaKey }) => {
-      const path = this.#mediaPaths.get(mediaKey);
-      return path ? [{ blockKey, alias, path }] : [];
+    const media = mediaReferences(values).flatMap((reference) => {
+      const path = "path" in reference ? new URL(reference.path, location.origin).pathname : this.#mediaPaths.get(reference.mediaKey);
+      return path ? [{ blockKey: reference.blockKey, alias: reference.alias, path }] : [];
     });
 
     if (this.#isReadOnly()) {
@@ -305,7 +305,9 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
   async #pushState() {
     this.#post({ type: "state", state: this.#editorState() });
 
-    const unknown = mediaReferences(this.#visibleValues()).map(({ mediaKey }) => mediaKey).filter((mediaKey) => !this.#mediaPaths.has(mediaKey));
+    const unknown = mediaReferences(this.#visibleValues())
+      .flatMap((reference) => ("mediaKey" in reference ? [reference.mediaKey] : []))
+      .filter((mediaKey) => !this.#mediaPaths.has(mediaKey));
     if (unknown.length === 0) {
       return;
     }

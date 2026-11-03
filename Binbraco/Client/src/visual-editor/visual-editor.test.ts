@@ -184,6 +184,18 @@ describe("media fields", () => {
     ]);
   });
 
+  it("lists the saved file of an image cropper or upload field, but not a temporary one", () => {
+    const values = [
+      { alias: "crop", value: { src: "/media/c/hero.jpg", crops: [] } },
+      { alias: "upload", value: { src: "/media/u/file.pdf" } },
+      { alias: "pending", value: { src: "", temporaryFileId: "t" } },
+    ];
+    expect(mediaReferences(values)).toEqual([
+      { alias: "crop", path: "/media/c/hero.jpg" },
+      { alias: "upload", path: "/media/u/file.pdf" },
+    ]);
+  });
+
   it("lists media in nested blocks", () => {
     const inner = { contentData: [{ key: "b", values: [{ alias: "photo", value: picked("m3") }] }] };
     const outer = { contentData: [{ key: "a", values: [{ alias: "items", value: inner }] }] };
