@@ -155,7 +155,8 @@ goes up by one each time. The page:
 - must not replace an element while something is `contenteditable`, because that takes the caret.
   Razor skips the morph and still reports `rendered`; the edit's end schedules a fresh render;
 - dispatches `binbraco:before-render` and `binbraco:rendered` on `document` around the change, for
-  site scripts that need to re-initialise;
+  site scripts that need to re-initialise. A page that reloads dispatches only `binbraco:before-render`,
+  since the reloaded document starts its scripts afresh;
 - posts `rendered` with the same `seq`, with `ok: false` if the render failed.
 
 The backoffice ignores a `rendered` whose `seq` is not the latest it sent. For the latest, it shows

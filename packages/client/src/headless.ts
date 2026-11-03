@@ -139,9 +139,18 @@ export function connectRendered({ backofficeOrigin, render }: RenderedOptions) {
     capabilities: render ? [] : ["reload"],
     render: async (_url, signal) => {
       // Rendering replaces elements, so it waits while text is being edited; the edit's end asks again.
-      if (!document.querySelector("[contenteditable]")) {
-        await (render ? render(signal) : reload(view));
+      if (document.querySelector("[contenteditable]")) {
+        return;
       }
+
+      // A reloaded page starts its scripts afresh, so only the page that stays hears it has rendered.
+      document.dispatchEvent(new view.CustomEvent("binbraco:before-render"));
+      if (!render) {
+        return reload(view);
+      }
+
+      await render(signal);
+      document.dispatchEvent(new view.CustomEvent("binbraco:rendered"));
     },
   });
 }

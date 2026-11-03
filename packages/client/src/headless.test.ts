@@ -143,16 +143,22 @@ describe("a server-rendered page in the Visual tab", () => {
   });
 
   it("renders through the app, and reports it rendered once the new draft shows", async () => {
-    const { sent, deliver, connectRendered } = await open("/");
+    const { window, sent, deliver, connectRendered } = await open("/");
     let shown: () => void = () => {};
     const render = vi.fn(() => new Promise<void>((resolve) => (shown = resolve)));
     connectRendered({ backofficeOrigin: BACKOFFICE, render });
     expect(sent()).toEqual([{ type: "hello", capabilities: [], binbraco: 1 }]);
 
+    const events: Array<string> = [];
+    window.document.addEventListener("binbraco:before-render", () => events.push("before-render"));
+    window.document.addEventListener("binbraco:rendered", () => events.push("rendered"));
+
     deliver({ type: "render", seq: 1, url: "https://site.test/" });
     await vi.waitFor(() => expect(render).toHaveBeenCalledOnce());
+    expect(events).toEqual(["before-render"]);
     shown();
     await vi.waitFor(() => expect(sent()).toContainEqual({ type: "rendered", seq: 1, ok: true, binbraco: 1 }));
+    expect(events).toEqual(["before-render", "rendered"]);
   });
 
   it("without a render, reloads and comes back where it was scrolled to, greeting the backoffice again instead", async () => {
