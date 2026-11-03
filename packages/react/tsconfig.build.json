@@ -6,7 +6,10 @@
     "outDir": "dist",
     "rootDir": "src",
     /* The workspace's client resolves to its sources, which are not this package's to emit. */
-    "paths": { "@binbraco/client": [ "../client/dist/index.d.ts" ] }
+    "paths": {
+      "@binbraco/client": [ "../client/dist/index.d.ts" ],
+      "@binbraco/client/server": [ "../client/dist/server.d.ts" ]
+    }
   },
   "exclude": [ "src/**/*.test.tsx" ]
 }
