@@ -30,7 +30,7 @@ async function settled(promise: Promise<unknown>) {
   return done;
 }
 
-const render = () => page.options!.render(new AbortController().signal);
+const render = () => page.options!.render!(new AbortController().signal);
 
 beforeAll(() => serve("first"));
 
@@ -62,7 +62,7 @@ describe("BinbracoRefresh", () => {
   it("refreshes again only once the refresh in flight has committed", async () => {
     page.refresh.mockClear();
     const older = new AbortController();
-    const first = page.options!.render(older.signal);
+    const first = page.options!.render!(older.signal);
     await act(async () => {});
     older.abort();
     const second = render();
@@ -83,7 +83,7 @@ describe("BinbracoRefresh", () => {
     const first = render();
     await act(async () => {});
     const dropped = new AbortController();
-    const second = page.options!.render(dropped.signal);
+    const second = page.options!.render!(dropped.signal);
     dropped.abort();
     const third = render();
 
