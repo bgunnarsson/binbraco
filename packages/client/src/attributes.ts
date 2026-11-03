@@ -1,0 +1,9 @@
+/** The attributes the page is marked with and the editor adds. The C# tag helpers keep their own copies. */
+export const FIELD_ATTRIBUTE = "data-binbraco-field";
+export const BLOCK_ATTRIBUTE = "data-binbraco-block";
+export const DICTIONARY_ATTRIBUTE = "data-binbraco-dictionary";
+export const MEDIA_ATTRIBUTE = "data-binbraco-media";
+export const CHANGE_ATTRIBUTE = "data-binbraco-change";
+export const TOOLBAR_ATTRIBUTE = "data-binbraco-toolbar";
+export const OUTLINE_ATTRIBUTE = "data-binbraco-outline";
+export const ADD_ATTRIBUTE = "data-binbraco-add";

@@ -1,5 +1,5 @@
-const FIELD_ATTRIBUTE = "data-binbraco-field";
-const BLOCK_ATTRIBUTE = "data-binbraco-block";
+import { BLOCK_ATTRIBUTE, FIELD_ATTRIBUTE } from "./attributes.js";
+
 const SNIPPET_LENGTH = 60;
 
 export type PageChange = { kind: "added" | "changed" | "moved" | "removed"; label: string; element?: Element };

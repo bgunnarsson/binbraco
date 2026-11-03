@@ -1,3 +1,4 @@
+import type { TextChange } from "@binbraco/client";
 import { UmbId } from "@umbraco-cms/backoffice/id";
 
 const LAYOUT_ALIAS = "Umbraco.BlockList";
@@ -13,8 +14,6 @@ export type BlockListValue = {
 };
 
 export type DocumentValue = { alias: string; value?: unknown };
-
-export type TextChange = { blockKey?: string; alias: string; before: string; after: string };
 
 export type RichTextValue = { markup: string; blocks?: unknown };
 

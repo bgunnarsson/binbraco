@@ -1,3 +1,18 @@
+import {
+  checkPage,
+  clearChanges,
+  clearMedia,
+  comparePages,
+  connectFrame,
+  markChanges,
+  markMedia,
+  patchText,
+  showElement,
+  type BlockAction,
+  type FrameTarget,
+  type PageChange,
+  type PageIssue,
+} from "@binbraco/client";
 import { css, customElement, html, nothing, state, svg } from "@umbraco-cms/backoffice/external/lit";
 import { firstValueFrom } from "@umbraco-cms/backoffice/external/rxjs";
 import { UMB_DOCUMENT_WORKSPACE_CONTEXT } from "@umbraco-cms/backoffice/document";
@@ -27,22 +42,9 @@ import { dictionaryEditSteps, editDictionaryItem } from "./dictionary-edit.js";
 import { EditHistory } from "./edit-history.js";
 import { loadHidden, saveHidden, setTreeHidden, type Side } from "./focus-mode.js";
 import { addBlockAfter, addBlockBefore, openBlock, revealField, showBlock, showField } from "./form-navigation.js";
-import { clearMedia, markMedia, mediaReferences } from "./media-fields.js";
-import { comparePages, type PageChange } from "./page-changes.js";
-import { checkPage, type PageIssue } from "./page-check.js";
+import { mediaReferences } from "./media-fields.js";
 import { createRichTextEditor, findBlockDataType, loadRichTextConfiguration, type RichTextConfiguration } from "./rich-text-editor.js";
-import {
-  clearChanges,
-  connectFrame,
-  fetchPage,
-  markChanges,
-  patchText,
-  placeToolbar,
-  refreshFrame,
-  showElement,
-  type BlockAction,
-  type FrameTarget,
-} from "./preview-frame.js";
+import { fetchPage, placeToolbar, refreshFrame } from "./preview-frame.js";
 
 const REFRESH_DELAY = 250;
 const CONTENT_EDITOR_VIEW = "Umb.WorkspaceView.Document.Edit";
@@ -422,29 +424,32 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
   }
 
   #onFrameLoad(event: Event) {
-    connectFrame(event.target as HTMLIFrameElement, {
-      onSelect: (target) => this.#selectTarget(target),
-      onRichText: (target, element, markup) => this.#editRichText(target, element, markup),
-      onOutsideClick: () => {
-        this.#endRichText();
-        this.#setFormFloating(false);
-      },
-      onDictionary: (key) => this.#editDictionary(key),
-      storedText: (target) => this.#storedText(target),
-      storedMarkup: (target) => editableMarkup(this.#storedValue(target)),
-      onTextInput: (target, text) => this.#setText(target, text),
-      onTextEditEnd: () => this.#scheduleRefresh(),
-      canEditBlock: (blockKey) => !this.#isReadOnly() && !!findBlock(this.#visibleValues(), blockKey),
-      onBlockAction: (action, blockKey) => this.#runBlockAction(action, blockKey),
-      onUndo: () => this.#restore(this.#history.undo()),
-      onRedo: () => this.#restore(this.#history.redo()),
-      onResize: () => {
-        const page = this.#frame()?.contentDocument;
-        if (page?.body) {
-          this.#markMedia(page);
-        }
-      },
-    });
+    const page = (event.target as HTMLIFrameElement).contentDocument;
+    if (page) {
+      connectFrame(page, {
+        onSelect: (target) => this.#selectTarget(target),
+        onRichText: (target, element, markup) => this.#editRichText(target, element, markup),
+        onOutsideClick: () => {
+          this.#endRichText();
+          this.#setFormFloating(false);
+        },
+        onDictionary: (key) => this.#editDictionary(key),
+        storedText: (target) => this.#storedText(target),
+        storedMarkup: (target) => editableMarkup(this.#storedValue(target)),
+        onTextInput: (target, text) => this.#setText(target, text),
+        onTextEditEnd: () => this.#scheduleRefresh(),
+        canEditBlock: (blockKey) => !this.#isReadOnly() && !!findBlock(this.#visibleValues(), blockKey),
+        onBlockAction: (action, blockKey) => this.#runBlockAction(action, blockKey),
+        onUndo: () => this.#restore(this.#history.undo()),
+        onRedo: () => this.#restore(this.#history.redo()),
+        onResize: () => {
+          const page = this.#frame()?.contentDocument;
+          if (page?.body) {
+            this.#markMedia(page);
+          }
+        },
+      });
+    }
     this.#inspect();
   }
 

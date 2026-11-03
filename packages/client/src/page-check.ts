@@ -1,4 +1,5 @@
-const FIELD_ATTRIBUTE = "data-binbraco-field";
+import { FIELD_ATTRIBUTE } from "./attributes.js";
+
 const TITLE_LIMIT = 60;
 const DESCRIPTION_LIMIT = 160;
 const VAGUE_LINK_TEXT = new Set(["click here", "here", "read more", "more", "learn more", "link"]);
