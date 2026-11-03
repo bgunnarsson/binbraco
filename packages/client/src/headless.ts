@@ -1,7 +1,7 @@
 import { connectPage } from "./page-client.js";
+import { PREVIEW_PARAMETER } from "./protocol.js";
 
-/** The query parameter a frame URL carries its single-use ticket in. */
-export const PREVIEW_PARAMETER = "binbraco-preview";
+export { PREVIEW_PARAMETER };
 
 export type PreviewGrant = { credential: string; backofficeOrigin: string };
 

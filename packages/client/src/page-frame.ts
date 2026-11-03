@@ -14,7 +14,7 @@ import {
 } from "./attributes.js";
 import { findIdentified } from "./element-ids.js";
 import type { PageChange } from "./page-changes.js";
-import type { BlockAction, DropPosition, FrameTarget } from "./protocol.js";
+import { PREVIEW_PARAMETER, type BlockAction, type DropPosition, type FrameTarget } from "./protocol.js";
 
 const BLOCK_TOOLS = `[${TOOLBAR_ATTRIBUTE}], [${ADD_ATTRIBUTE}]`;
 const TEXT_NODE = 3;
@@ -435,10 +435,16 @@ export function connectFrame(page: Document, handlers: FrameHandlers) {
   );
 
   // A form the page submits itself, with fetch, prevents the submit by the time it reaches the window.
-  // Any other would leave the page.
+  // Any other would leave the page, unless it only asks for this page again with another query.
   page.defaultView!.addEventListener("submit", (event) => {
-    if (!event.defaultPrevented) {
-      event.preventDefault();
+    if (event.defaultPrevented) {
+      return;
+    }
+
+    event.preventDefault();
+    const url = sameDocumentQuery(page, event);
+    if (url) {
+      page.defaultView!.location.assign(url);
     }
   });
 
@@ -458,6 +464,30 @@ export function connectFrame(page: Document, handlers: FrameHandlers) {
  * A field inside a block belongs to that block; the property holding the blocks does not. A found
  * image may name its block itself, when the template marks no block around it.
  */
+/**
+ * Where a GET form asking for this page again goes, such as the first step of a multi-step form, with
+ * the preview kept. A form for any other page, or one that posts, has nowhere to go here.
+ */
+function sameDocumentQuery(page: Document, event: SubmitEvent) {
+  const form = event.target as HTMLFormElement;
+  const submitter = event.submitter as HTMLButtonElement | HTMLInputElement | null;
+  const method = (submitter?.getAttribute("formmethod") ?? form.method).toLowerCase();
+  const current = new URL(page.defaultView!.location.href);
+  const action = new URL(submitter?.getAttribute("formaction") ? submitter.formAction : form.action, current);
+  if (method !== "get" || action.origin !== current.origin || action.pathname !== current.pathname) {
+    return undefined;
+  }
+
+  const fields = [...new FormData(form, submitter)].flatMap(([name, value]) => (typeof value === "string" ? [[name, value]] : []));
+  action.search = new URLSearchParams(fields).toString();
+  const preview = current.searchParams.get(PREVIEW_PARAMETER);
+  if (preview) {
+    action.searchParams.set(PREVIEW_PARAMETER, preview);
+  }
+
+  return action.href;
+}
+
 function findTarget(element: Element): FrameTarget {
   const block = element.closest(`[${BLOCK_ATTRIBUTE}]`);
   const field = element.closest(`[${FIELD_ATTRIBUTE}], [${MEDIA_ATTRIBUTE}]`);

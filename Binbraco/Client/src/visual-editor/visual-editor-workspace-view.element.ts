@@ -387,7 +387,8 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
 
   /** The page runs its own checks, and compares itself with the published page while Changes is open. */
   #inspect() {
-    this.#post({ type: "inspect", publishedUrl: this._panel === "changes" ? (this.#publishedUrl ?? null) : null });
+    const publishedUrl = this._panel === "changes" && this.#publishedUrl ? this.#withFrameQuery(this.#publishedUrl) : null;
+    this.#post({ type: "inspect", publishedUrl });
   }
 
   #render(url: string) {
@@ -441,13 +442,13 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
 
       // A Razor page is on this origin and a headless frontend on its own. A headless frame URL
       // spends a ticket, so it is asked for only when the frame first loads.
-      this.#publishedUrl = data.publishedUrl;
       this.#frameOrigin = data.frontendOrigin ?? location.origin;
+      this.#publishedUrl = data.publishedUrl;
       if (!this._frameUrl) {
         this._frameUrl = data.url ?? undefined;
         this._message = undefined;
       } else if (data.url) {
-        this.#render(data.url);
+        this.#render(this.#withFrameQuery(data.url));
       } else if (data.frontendOrigin) {
         // A headless page reads the draft again with the credential it holds, so it is told only
         // that the draft changed, at the URL it was framed at without its spent ticket.
@@ -465,6 +466,26 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
         ? "This document has no template, so there is nothing to preview."
         : "The preview could not be rendered.";
     }
+  }
+
+  /**
+   * A Razor page the frame asked for again with another query, such as a later step of a form, is
+   * rendered and compared with that query rather than going back to the page as it first loaded.
+   */
+  #withFrameQuery(url: string) {
+    const frame = this.#frameOrigin === location.origin ? this.#frame()?.contentWindow?.location : undefined;
+    if (!frame) {
+      return url;
+    }
+
+    const target = new URL(url, location.origin);
+    for (const [name, value] of new URLSearchParams(frame.search)) {
+      if (name !== PREVIEW_PARAMETER && !target.searchParams.has(name)) {
+        target.searchParams.append(name, value);
+      }
+    }
+
+    return target.href;
   }
 
   /** A Razor page is served from here, so the page client goes in from here and templates need nothing added. */

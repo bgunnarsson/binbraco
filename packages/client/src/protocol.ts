@@ -2,6 +2,12 @@ import type { MediaField } from "./media-fields.js";
 import type { PageChange } from "./page-changes.js";
 import type { PageIssue } from "./page-check.js";
 
+/**
+ * The query parameter a frame URL carries the preview in: a headless page's single-use ticket, or a
+ * Razor page's session.
+ */
+export const PREVIEW_PARAMETER = "binbraco-preview";
+
 /** Raised only when a message changes shape or meaning. `docs/frontend-protocol.md` describes this version. */
 export const PROTOCOL_VERSION = 1;
 

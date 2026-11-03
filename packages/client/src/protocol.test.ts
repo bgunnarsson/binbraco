@@ -206,7 +206,7 @@ describe("the page client", () => {
   });
 
   it("lets a page submit a form itself, but stops a link or a submit that would leave the page", () => {
-    const { page, window } = open('<a href="/elsewhere">Away</a><form><button>Send</button></form>');
+    const { page, window } = open('<a href="/elsewhere">Away</a><form method="post"><button>Send</button></form>');
     const submit = () => {
       const event = new window.Event("submit", { bubbles: true, cancelable: true }) as unknown as Event;
       page.querySelector("form")!.dispatchEvent(event);
@@ -229,6 +229,26 @@ describe("the page client", () => {
     });
     expect(submit().defaultPrevented).toBe(true);
     expect(handled).toBe(true);
+  });
+
+  it("asks for this page again with a GET form's query, keeping the preview, but goes nowhere else", () => {
+    const { page, window } = open(`
+      <form id="step"><input name="type" value="LCLLCL"><button>Next</button></form>
+      <form id="other" action="/elsewhere"><button>Go</button></form>
+    `);
+    window.happyDOM.setURL("https://site.test/rate-request/?binbraco-preview=session");
+    page.querySelector<HTMLFormElement>("#step")!.action = "/rate-request/";
+    const assign = vi.spyOn(window.location, "assign").mockImplementation(() => {});
+    const submit = (id: string) => {
+      const event = new window.SubmitEvent("submit", { bubbles: true, cancelable: true }) as unknown as Event;
+      page.getElementById(id)!.dispatchEvent(event);
+      return event;
+    };
+
+    expect(submit("step").defaultPrevented).toBe(true);
+    expect(assign).toHaveBeenCalledWith("https://site.test/rate-request/?type=LCLLCL&binbraco-preview=session");
+    expect(submit("other").defaultPrevented).toBe(true);
+    expect(assign).toHaveBeenCalledTimes(1);
   });
 
   it("finds a picked image that appears after the page has loaded", async () => {
