@@ -11,7 +11,8 @@ export async function refreshFrame(frame: HTMLIFrameElement, url: string, signal
   const page = frame.contentDocument;
   if (page?.body && !page.querySelector("[contenteditable]")) {
     page.dispatchEvent(new CustomEvent("binbraco:before-render"));
-    Idiomorph.morph(page.body, html.body, { morphStyle: "innerHTML" });
+    // The children, not the body: given a node, an innerHTML morph makes that node the only child.
+    Idiomorph.morph(page.body, [...html.body.childNodes], { morphStyle: "innerHTML" });
     page.title = html.title;
     page.dispatchEvent(new CustomEvent("binbraco:rendered"));
   }
