@@ -317,9 +317,9 @@ export function connectFrame(page: Document, handlers: FrameHandlers) {
       const target = findTarget(element);
       handlers.onOutsideClick();
 
-      // Nothing here to edit, so the page's own menus and dropdowns get the click. Only leaving the page is stopped.
+      // Nothing here to edit, so the page's own menus, dropdowns and forms get the click. Only leaving the page is stopped.
       if (!dictionaryKey && !target.blockKey && !target.alias) {
-        if (element.closest("a[href], form button, input[type=submit], input[type=image]")) {
+        if (element.closest("a[href]")) {
           event.preventDefault();
         }
         return;
@@ -347,6 +347,14 @@ export function connectFrame(page: Document, handlers: FrameHandlers) {
     },
     { capture: true },
   );
+
+  // A form the page submits itself, with fetch, prevents the submit by the time it reaches the window.
+  // Any other would leave the page.
+  page.defaultView!.addEventListener("submit", (event) => {
+    if (!event.defaultPrevented) {
+      event.preventDefault();
+    }
+  });
 
   page.addEventListener("keydown", (event) => {
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {

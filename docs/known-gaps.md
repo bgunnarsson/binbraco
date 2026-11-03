@@ -8,12 +8,8 @@ What the Visual tab does not do yet, most significant first.
   and Changes' block comparison only understand Block List.
 - **Blocks move with buttons, not by dragging.**
 - **Validation errors show only in the form.**
-- **Forms that submit through script stop in the preview.** A click on a `form button` outside
-  anything editable is cancelled so the frame can't leave the page, and that also cancels the submit
-  a page handles itself with `fetch` or `bin-get`. Eimskip's rate request can't leave step 0 and its
-  domestic calculator can't show results. Letting the click through and cancelling only a `submit`
-  that no page handler prevented would fix it. Fragments loaded that way would still render
-  without markers.
+- **Fragments a page loads itself have no markers.** A form or `bin-get` that fetches HTML from the
+  CMS asks without the session, so what it loads renders as the public site does.
 - **Closing a block opened from the preview keeps its edits.** They reach the document as they are
   typed, so Close does not discard them. Undo does.
 - **Nested blocks open only from the top level.** A block inside a block has no entry in the form

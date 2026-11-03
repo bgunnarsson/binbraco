@@ -168,6 +168,32 @@ describe("the page client", () => {
     expect(page.querySelector("[data-binbraco-change]")).toBeNull();
   });
 
+  it("lets a page submit a form itself, but stops a link or a submit that would leave the page", () => {
+    const { page, window } = open('<a href="/elsewhere">Away</a><form><button>Send</button></form>');
+    const submit = () => {
+      const event = new window.Event("submit", { bubbles: true, cancelable: true }) as unknown as Event;
+      page.querySelector("form")!.dispatchEvent(event);
+      return event;
+    };
+    const clicked = (selector: string) => {
+      const event = new window.MouseEvent("click", { bubbles: true, cancelable: true }) as unknown as Event;
+      page.querySelector(selector)!.dispatchEvent(event);
+      return event;
+    };
+
+    expect(clicked("a").defaultPrevented).toBe(true);
+    expect(clicked("button").defaultPrevented).toBe(false);
+    expect(submit().defaultPrevented).toBe(true);
+
+    let handled = false;
+    page.querySelector("form")!.addEventListener("submit", (event) => {
+      event.preventDefault();
+      handled = true;
+    });
+    expect(submit().defaultPrevented).toBe(true);
+    expect(handled).toBe(true);
+  });
+
   it("finds a picked image that appears after the page has loaded", async () => {
     const { page, deliver } = open("<main></main>");
     deliver({ type: "connected", state: EMPTY });
