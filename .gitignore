@@ -489,5 +489,6 @@ umbraco-package-schema.json
 # Client build output
 /Binbraco/wwwroot/App_Plugins/
 
-# Built npm packages
+# Built npm packages and examples
 /packages/*/dist/
+/examples/*/dist/
