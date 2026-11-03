@@ -84,7 +84,10 @@ Whatever a frontend server sees must come from the URL or cookies, because `post
 a first server render.
 
 1. `CreateSession` returns `{frontend}{route.path}?binbraco-preview=<ticket>`. A ticket is single-use
-   and lasts 60 seconds.
+   and lasts 60 seconds. `route.path` comes from the Delivery API's preview route builder, so an
+   unpublished document gets `/preview-<key>/`. A frontend's catch-all route must therefore accept any
+   path in preview, and the preview content endpoint always returns the session's document whatever
+   the path.
 2. The page exchanges the ticket for a read credential: read-only, for one session, expiring with it.
    The exchange also returns the backoffice origin the page client should talk to.
    - **Vite:** the client exchanges it and keeps the credential in memory.
@@ -96,6 +99,19 @@ a first server render.
 The real Delivery API key is never involved. The endpoint is outside the management API, is
 authenticated only by the credential, and allows CORS only for configured frontend origins. Razor
 keeps its token and viewer cookie.
+
+The spike showed the builder only matches the real API when the endpoint sets up the request itself:
+
+- **API version 2.** Without it, an unversioned endpoint resolves the v1 output expansion strategy,
+  and `expand` and `fields` are silently ignored.
+- **Preview mode.** `IRequestPreviewService` only reads the `Preview: true` header. Without it, an
+  unpublished document builds to `null` and pickers come back `null`. A decorator that also reads an
+  `HttpContext.Items` flag is cleaner than writing a request header.
+- **The variation context** from `session.Culture`.
+- **Serialisation** with the `DeliveryApi` JSON options.
+
+The host must call `.AddDeliveryApi()`, and the frontend must be served over HTTPS, because an HTTPS
+backoffice cannot frame an HTTP page.
 
 ### Configuration
 
@@ -117,16 +133,31 @@ adapters' helpers set it.
 
 ### React owns its DOM
 
-Three page-client behaviours have to change, all safe for Razor too:
+The spike found that an element whose only child is `{title}` recovers on React's next render. The
+damage happens when React keeps its own Text node, which it does whenever the element has more than
+one child, as in `{title}{suffix}`, `Hello {name}` or a badge beside a title. There, replacing the
+node loses later updates silently, and a badge appearing after select-all and Delete throws in
+`insertBefore` and unmounts the whole React root. Changes, all safe for Razor too:
 
-- `patchText` and Escape in `editInPlace` assign `textContent`, which replaces the text node React
-  holds. They set the existing node's `nodeValue` instead.
-- Typing can delete that node outright. `editInPlace` keeps the original node and puts it back with
-  the typed value on blur.
-- Markers appear after data loads and survive re-renders, so a `MutationObserver` re-runs media
-  marking. The page client connects from an effect, after hydration.
+- **Edit in place only when the element holds exactly one Text node.** Check `nodeType`, not
+  `instanceof Text`, because the code may run in another realm. Anything else opens the form. The
+  same check replaces `patchText`'s `!element.children.length` guard.
+- **Keep the original Text node.** `editInPlace` sets its `nodeValue`, and on blur and Escape puts it
+  back with `replaceChildren`. `patchText` sets `nodeValue` too.
+- **Write a value back when it returns to what React last rendered.** React skips a render whose
+  value has not changed, so after an undo the typed text would stay on screen. The page client
+  remembers the rendered value of each node it touched.
+- **Observe attributes as well as children.** Markers appear after data loads and elements are
+  remounted, so a `MutationObserver` re-runs marking. It watches `src` and `srcset` too, because
+  React and `next/image` change images in place.
+- **Connect from a client component in the root layout, in an effect.** Styles and the toolbar may go
+  in at any time. Marks may not go in before hydration, because React reports the mismatch.
+  Streamed Suspense boundaries can still replace elements after the effect has run, and the observer
+  covers that.
 
-Refreshes keep the existing rule of waiting while something is `contenteditable`.
+Refreshes keep the existing rule of waiting while something is `contenteditable`; the spike showed
+the caret jumps otherwise. Links need nothing: capture-phase `preventDefault` already stops Next's and
+React Router's `Link`.
 
 ### Capabilities
 
@@ -161,14 +192,25 @@ Each phase ends with something that ships. Razor must behave identically after p
 Throwaway spikes in the scratchpad, a day or two. A failure here changes the design, so nothing else
 starts first.
 
-- [ ] `IApiContentResponseBuilder` over `OverlayPublishedContent` matches real API output, including
+- [x] `IApiContentResponseBuilder` over `OverlayPublishedContent` matches real API output, including
       block ids, `expand` and an unpublished document's route. Block ids must equal the keys
-      `findBlock` uses.
-- [ ] `plaintext-only` editing with text-node restoration on a React-owned element, through a
-      re-render, including select-all and delete.
-- [ ] The partitioned cookie in a cross-site iframe, in Chrome, Firefox and Safari.
-- [ ] The toolbar on `documentElement` beside a hydrated Next root layout.
-- [ ] Nothing in the backoffice's own CSP blocks a cross-origin frame.
+      `findBlock` uses. An untouched session is deep-equal to the real API's output, edits show at the
+      top level and inside a block, and block ids are the same lowercase strings `findBlock`
+      compares. This holds only with the request setup listed under Draft access.
+- [x] `plaintext-only` editing with text-node restoration on a React-owned element, through a
+      re-render, including select-all and delete. This holds in Chromium and WebKit, with the
+      single-Text-node rule and the write-back listed under React owns its DOM.
+- [ ] The partitioned cookie in a cross-site iframe, in Chrome, Firefox and Safari. It is stored and
+      sent on every follow-up request in Chromium, in Chrome stable with and without third-party
+      cookies blocked, and in WebKit. An unpartitioned `SameSite=None` cookie fails in WebKit and in
+      Chrome with third-party cookies blocked. Real Safari needs a manual run, because automation is
+      off, and Firefox could not launch in the sandbox. The harness is kept in the session scratchpad
+      as `spike-cookie`.
+- [x] The toolbar on `documentElement` beside a hydrated Next root layout. It causes no hydration
+      errors in development or production, and survives `router.refresh()`, client state and soft
+      navigation.
+- [x] Nothing in the backoffice's own CSP blocks a cross-origin frame. Umbraco 18.3 sends no CSP or
+      `X-Frame-Options`, and a cross-origin frame loaded in a logged-in backoffice.
 
 ### Phase 1: split the page client, same process
 
@@ -196,7 +238,8 @@ and rich text in place, dictionary items, blocked links, Ctrl/Cmd+Z and found im
 - [ ] Build the page client as a second entry with no `@umbraco` imports, injected on frame load.
 - [ ] Add pushed editable state in place of the synchronous handlers.
 - [ ] Move refresh into the page client, with sequence numbers so a stale render is dropped.
-- [ ] Apply the React-safe text changes.
+- [ ] Apply the React-safe text changes, including the single-Text-node rule and the write-back.
+- [ ] Add a `MutationObserver` over children, `src` and `srcset` that re-runs marking.
 
 Exit: every Visual tab feature checked by hand on this repo's `CMS` and on Eimskip, then released.
 
@@ -204,7 +247,9 @@ Exit: every Visual tab feature checked by hand on this repo's `CMS` and on Eimsk
 
 - [ ] Add `Binbraco:Frontends` and skip the template check for configured roots.
 - [ ] Add tickets, the exchange endpoint and read credentials in the session store.
-- [ ] Add the preview content endpoint with stamping, and CORS scoped to it.
+- [ ] Add the preview content endpoint with stamping, and CORS scoped to it, with the request setup
+      listed under Draft access.
+- [ ] Reference `Umbraco.Cms.Api.Delivery`, and call `.AddDeliveryApi()` in this repo's `CMS`.
 - [ ] Build the frame URL from the frontend and `route.path`.
 
 Exit: tests cover a replayed ticket, an expired ticket, a wrong origin and a read-only user; `curl`
@@ -246,9 +291,11 @@ React island.
 - **Sessions live in `IMemoryCache`.** A load-balanced CMS would drop preview reads from frontend
   servers, which are not sticky. It is fine for single-instance sites and is worth a shared cache
   later.
-- **Safari may reject the partitioned cookie.** If so, SSR preview requires the CMS and frontend to
-  share a registrable domain, such as `cms.example.is` and `www.example.is`, where the cookie is
-  first-party. That is the usual setup, and Vite is unaffected.
+- **Safari may still reject the partitioned cookie.** WebKit accepts it, but Safari's tracking
+  prevention is untested. Until a manual Safari run passes, the setup guide says SSR preview in Safari
+  needs the CMS and frontend on one registrable domain, such as `cms.example.is` and
+  `www.example.is`, where every cookie variant worked. That is the usual setup, and Vite is
+  unaffected. Never fall back to an unpartitioned cookie: WebKit refuses it cross-site.
 - **Render latency.** Razor morphs within one server round trip. Next adds a frontend server hop and
   Astro a full reload, so live typing leans on `patchText`.
 - **Only the edited document is overlaid,** as on Razor: other pages in a preview show published data.
