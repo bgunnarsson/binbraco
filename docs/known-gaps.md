@@ -4,22 +4,16 @@ What the Visual tab does not do yet, most significant first.
 
 ## Editing
 
-- **Block Grid and Single Block have no page controls.** In-place text in a block, the block toolbar
-  and Changes' block comparison only understand Block List.
 - **Blocks move with buttons, not by dragging.**
 - **Validation errors show only in the form.**
 - **Fragments a page loads itself have no markers.** A form or `bin-get` that fetches HTML from the
   CMS asks without the session, so what it loads renders as the public site does.
-- **Closing a block opened from the preview keeps its edits.** They reach the document as they are
-  typed, so Close does not discard them. Undo does.
-- **Nested blocks open only from the top level.** A block inside a block has no entry in the form
-  until its parent is open, so clicking it does nothing.
 - **Uploads and image croppers show the saved value until saved.** Converting them early would move
   their temporary files into media, so the session keeps the stored value.
 
 - **Found images have limits.** An image used by two fields in one scope opens the first field.
-  A block's image needs the block's root to be `<bb-block>`, nested blocks' images are not found, and neither are
-  images from image croppers or upload fields. A swapped image set in a stylesheet file does not
+  A block's image needs the block's root to be `<bb-block>`, and images from image croppers or upload
+  fields are not found. A swapped image set in a stylesheet file does not
   show in Changes.
 
 ## Preview
@@ -49,7 +43,12 @@ What the Visual tab does not do yet, most significant first.
 - Found images in the backoffice: finding them has run in headless Chrome, but the media URL
   lookup, hovering and clicking through to the field have not. The CSS background in
   `imageBlock.cshtml` has not rendered, because no published page has an image block.
-- Block Grid: block targeting looks entries up by `contentKey`, but only Block List has been run
+- Block Grid, Single Block and nested blocks: their values are unit tested, but the sample site has
+  none, so opening a block in a grid area or inside another block, and adding beside one, has not
+  been run in the backoffice
+- Close on a block opened from the preview putting back its content and settings: not run
+- A refresh keeping script-built content, script-submitted forms and the redirect notice: unit
+  tested, not run against eimskip
 
 ## Against Arjo.UmbracoVisualEditor
 
