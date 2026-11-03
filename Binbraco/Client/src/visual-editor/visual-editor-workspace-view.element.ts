@@ -591,30 +591,23 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
       return;
     }
 
-    // A block the values don't place is looked for as a top-level entry in the form, as before nested blocks.
     const found = blockKey ? findBlock(this.#visibleValues(), blockKey) : undefined;
-    const chain = blockKey ? ((found && blockChain(found.value, blockKey)) ?? [{ blockKey }]) : undefined;
+    const chain = found && blockChain(found.value, blockKey!);
     if (chain) {
       await this.#showBlock(this._form, chain[0].blockKey);
       await openBlock(this._form, chain, alias);
     } else if (alias) {
-      await this.#showForm();
+      if (this._formHidden) {
+        this.#setFormFloating(true);
+        await this.updateComplete;
+      }
       await showField(this._form, this.#workspace?.structure, alias);
       await revealField(this._form, alias);
     }
   }
 
-  /** A hidden form's blocks and fields are not reachable until it shows, so it comes back over the preview. */
-  async #showForm() {
-    if (this._formHidden) {
-      this.#setFormFloating(true);
-      await this.updateComplete;
-    }
-  }
-
-  async #showBlock(form: HTMLElement, blockKey: string) {
-    await this.#showForm();
-    await showBlock(form, this.#workspace?.structure, blockKey, blockProperty(this.#visibleValues(), blockKey));
+  #showBlock(form: HTMLElement, blockKey: string) {
+    return showBlock(form, this.#workspace?.structure, blockKey, blockProperty(this.#visibleValues(), blockKey));
   }
 
   async #richTextConfiguration({ blockKey, alias }: FrameTarget) {
