@@ -49,8 +49,17 @@ export async function enterPreview(request: Request, cms: string): Promise<Respo
   });
 }
 
-/** The grant a preview request carries, or undefined for every other request. */
+/**
+ * The grant a preview request carries, or undefined for every other request. When the CMS and the
+ * site share a site, such as `cms.example.is` and `www.example.is`, the frame's partition is the
+ * site's own, so the editor's browser sends the cookie when it opens the site itself too. A request
+ * for a top-level document is therefore never a preview.
+ */
 export function readPreview(request: Request): PreviewGrant | undefined {
+  if (request.headers.get("Sec-Fetch-Dest") === "document") {
+    return undefined;
+  }
+
   for (const pair of request.headers.get("Cookie")?.split(";") ?? []) {
     const [name, ...value] = pair.trim().split("=");
     if (name === PREVIEW_COOKIE) {

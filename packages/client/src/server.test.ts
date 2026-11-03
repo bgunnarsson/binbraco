@@ -64,6 +64,15 @@ describe("readPreview", () => {
     expect(readPreview(request)).toEqual(GRANT);
   });
 
+  it("finds it for the frame and the frame's own fetches, not for a page opened at the top level", () => {
+    const cookie = `${PREVIEW_COOKIE}=${encodeURIComponent(JSON.stringify(GRANT))}`;
+    const request = (dest: string) => new Request("https://site.test/", { headers: { Cookie: cookie, "Sec-Fetch-Dest": dest } });
+
+    expect(readPreview(request("iframe"))).toEqual(GRANT);
+    expect(readPreview(request("empty"))).toEqual(GRANT);
+    expect(readPreview(request("document"))).toBeUndefined();
+  });
+
   it("has nothing for a request without the cookie, or with one it cannot read", () => {
     expect(readPreview(new Request("https://site.test/"))).toBeUndefined();
     expect(readPreview(new Request("https://site.test/", { headers: { Cookie: `${PREVIEW_COOKIE}=%7Bbroken` } }))).toBeUndefined();
