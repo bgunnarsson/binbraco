@@ -184,6 +184,11 @@ starts first.
 
 Exit: `pnpm test` passes and the Visual tab behaves as before.
 
+Status: the 43 tests pass and the build is clean from a frozen install. The Visual tab has not been
+checked by hand yet. That check covers both panels' items scrolling to and flashing their element,
+no false Changes after Page Check has run, the items still working after a refresh, block tools, text
+and rich text in place, dictionary items, blocked links, Ctrl/Cmd+Z and found images.
+
 ### Phase 2: Razor on the protocol
 
 - [ ] Write `docs/frontend-protocol.md`.
