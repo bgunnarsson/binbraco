@@ -41,9 +41,9 @@ Some of this is already in good shape:
 | Frontend | Markers | Re-render | Ships as |
 | --- | --- | --- | --- |
 | Razor | Tag helpers, unchanged | Page client fetches its own URL and morphs | NuGet |
-| Astro | `bbField`, `bbBlock` | Frame reload, scroll restored | `@binbraco/client` |
-| Vite + React | `bbField`, `bbBlock` | `useBinbracoRefresh(refetch)` | `@binbraco/react` |
-| Next.js | `bbField`, `bbBlock` | `router.refresh()` | `@binbraco/react/next` |
+| Astro | `bbField`, `bbBlock` | Frame reload, scroll restored | `@bgunnarsson/binbraco-client` |
+| Vite + React | `bbField`, `bbBlock` | `useBinbracoRefresh(refetch)` | `@bgunnarsson/binbraco-react` |
+| Next.js | `bbField`, `bbBlock` | `router.refresh()` | `@bgunnarsson/binbraco-react/next` |
 
 Idiomorph lives only in the Razor build of the page client, so npm consumers do not bundle it.
 
@@ -285,9 +285,9 @@ and renders, because Umbraco's core registers the services the package uses. Sti
 Vite comes first because it exercises the most at once: browser-only auth, late markers, and
 re-rendering without a server.
 
-- [x] Publishable `@binbraco/client`: page client, `bbField`, `bbBlock`, ticket exchange,
+- [x] Publishable `@bgunnarsson/binbraco-client`: page client, `bbField`, `bbBlock`, ticket exchange,
       `onContentUpdated`.
-- [x] `@binbraco/react`: became `<BinbracoPreview cms>` plus `useBinbracoContent(load, deps)`,
+- [x] `@bgunnarsson/binbraco-react`: became `<BinbracoPreview cms>` plus `useBinbracoContent(load, deps)`,
       because in preview only the provider holds the credential, so the app cannot refetch the draft
       itself.
 - [x] `examples/vite-react` against `CMS`.
@@ -312,17 +312,17 @@ Corrections:
 
 ### Phase 5: Next and Astro
 
-- [x] Shared server helper in `@binbraco/client/server`: `enterPreview(request, cms)` spends the
+- [x] Shared server helper in `@bgunnarsson/binbraco-client/server`: `enterPreview(request, cms)` spends the
       ticket and redirects with the grant in a partitioned cookie, `readPreview(request)` reads it
       back, and `previewHeaders(grant)` gives `frame-ancestors` and `no-store`. `connectRendered` in
       the main entry connects a server-rendered page, given `backofficeOrigin` and a `render` that
       settles once the new draft shows.
-- [x] `@binbraco/react/next` and `examples/next`: `binbracoProxy` for `proxy.ts`, `getDraft` for
+- [x] `@bgunnarsson/binbraco-react/next` and `examples/next`: `binbracoProxy` for `proxy.ts`, `getDraft` for
       server components, `<BinbracoPreview />` for the root layout. `render` settles when a fresh
       per-render stamp from the server commits, so identical output still settles; refreshes run one
       at a time.
 - [x] Astro with frame reload and scroll restore, and `examples/astro`. No Astro package was needed:
-      the example uses `@binbraco/client` and its `/server` entry directly, and `connectRendered`
+      the example uses `@bgunnarsson/binbraco-client` and its `/server` entry directly, and `connectRendered`
       without a `render` reloads.
 
 Status (Astro): verified in Chromium against a CMS copy. Frame load through the redirect, selection,
@@ -349,7 +349,7 @@ Corrections found in Next:
 - Next's proxy fails on a relative redirect, so `binbracoProxy` makes `enterPreview`'s `Location`
   absolute. `enterPreview` keeps it relative, since `request.url` behind a reverse proxy can be the
   internal host.
-- The main `@binbraco/react` entry calls `createContext`, which a server component cannot import, so
+- The main `@bgunnarsson/binbraco-react` entry calls `createContext`, which a server component cannot import, so
   `/next` re-exports `bbField` and `bbBlock`.
 - `connectRendered` did not dispatch `binbraco:before-render` and `binbraco:rendered`. It does now;
   a page that reloads dispatches only `binbraco:before-render`.
@@ -403,7 +403,7 @@ React island.
 
 ## Not in scope
 
-- Plain SSR setups other than Next, such as Remix: they should work through `@binbraco/client` and
+- Plain SSR setups other than Next, such as Remix: they should work through `@bgunnarsson/binbraco-client` and
   the helper, but are not tested here.
 - Vue, Svelte or other frontends. The protocol allows them; nothing is built.
 - Making headless the default. Binbraco stays Razor-first.

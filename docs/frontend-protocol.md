@@ -4,7 +4,7 @@ How the Visual tab in the backoffice and the page in its frame talk to each othe
 page is marked with, and the messages between the two. This is protocol version **1**. The HTTP
 side for headless frontends, including how a page gets its draft, is in `preview-api.md`.
 
-The page side is the page client in `@binbraco/client` (`packages/client`). The backoffice side is
+The page side is the page client in `@bgunnarsson/binbraco-client` (`packages/client`). The backoffice side is
 the Visual tab in `Binbraco/Client`. The types below are in `packages/client/src/protocol.ts`.
 
 ## Loading the page client
@@ -12,9 +12,9 @@ the Visual tab in `Binbraco/Client`. The types below are in `packages/client/src
 | Frontend | How the page client starts | Backoffice origin it talks to |
 | --- | --- | --- |
 | Razor | The Visual tab injects `/App_Plugins/Binbraco/page-client.js` as a module script into the frame when it loads. Templates need nothing added | The page's own origin, since the CMS serves both |
-| Headless | The frontend calls `connect` from `@binbraco/client`, or renders `BinbracoPreview` from `@binbraco/react`. It spends the ticket, shows the draft, then calls `connectPage` | `backofficeOrigin` from the ticket exchange in `preview-api.md` |
+| Headless | The frontend calls `connect` from `@bgunnarsson/binbraco-client`, or renders `BinbracoPreview` from `@bgunnarsson/binbraco-react`. It spends the ticket, shows the draft, then calls `connectPage` | `backofficeOrigin` from the ticket exchange in `preview-api.md` |
 
-The Razor build is the `@binbraco/client/razor` entry. It is the only one that bundles Idiomorph; the
+The Razor build is the `@bgunnarsson/binbraco-client/razor` entry. It is the only one that bundles Idiomorph; the
 package's main entry does not import it.
 
 ## Markers
@@ -186,7 +186,7 @@ and anything posted to the frame while it reloads is lost, so for such a page:
 The reloaded page was rendered from the draft at least as new as the render it reloaded for, because
 the backoffice sends `render` only after posting the session. The page keeps its scroll position
 across the reload in its own session storage, which a cross-origin frame has partitioned.
-`connectRendered` from `@binbraco/client` does all of this when it is given no `render`.
+`connectRendered` from `@bgunnarsson/binbraco-client` does all of this when it is given no `render`.
 
 A page without `reload` that sends `hello` again gets `connected` and `inspect`, and its renders are
 not held back.

@@ -1,5 +1,5 @@
-import { fetchDraft } from "@binbraco/client";
-import { enterPreview, previewHeaders, readPreview } from "@binbraco/client/server";
+import { fetchDraft } from "@bgunnarsson/binbraco-client";
+import { enterPreview, previewHeaders, readPreview } from "@bgunnarsson/binbraco-client/server";
 import { defineMiddleware } from "astro:middleware";
 import { CMS, fetchItem, type Item } from "./delivery";
 

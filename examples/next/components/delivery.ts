@@ -1,4 +1,4 @@
-import { getDraft } from "@binbraco/react/next";
+import { getDraft } from "@bgunnarsson/binbraco-react/next";
 import { cache } from "react";
 
 /** A content item in the Delivery API's shape. The editor's draft carries `binbraco: true`. */

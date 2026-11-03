@@ -1,6 +1,6 @@
 "use client";
 
-import { connectRendered } from "@binbraco/client";
+import { connectRendered } from "@bgunnarsson/binbraco-client";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 

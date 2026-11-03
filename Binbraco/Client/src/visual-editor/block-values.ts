@@ -1,4 +1,4 @@
-import type { FieldValue } from "@binbraco/client";
+import type { FieldValue } from "@bgunnarsson/binbraco-client";
 import { UmbId } from "@umbraco-cms/backoffice/id";
 
 const LAYOUT_ALIAS = "Umbraco.BlockList";

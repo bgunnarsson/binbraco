@@ -1,4 +1,4 @@
-import { bbField } from "@binbraco/react/next";
+import { bbField } from "@bgunnarsson/binbraco-react/next";
 import { Blocks } from "./Blocks";
 import { fetchItems, type BlockList, type Item, type Media } from "./delivery";
 import { ProjectGrid } from "./ProjectGrid";

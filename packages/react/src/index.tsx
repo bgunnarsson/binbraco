@@ -1,7 +1,7 @@
-import { connect, isPreview, type PreviewOptions } from "@binbraco/client";
+import { connect, isPreview, type PreviewOptions } from "@bgunnarsson/binbraco-client";
 import { createContext, useContext, useEffect, useRef, useState, type DependencyList, type ReactNode } from "react";
 
-export { bbBlock, bbField } from "@binbraco/client";
+export { bbBlock, bbField } from "@bgunnarsson/binbraco-client";
 
 export type BinbracoContent<T> = { preview: boolean; content?: T; error?: unknown };
 

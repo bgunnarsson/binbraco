@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import type { ContentListener, Preview } from "@binbraco/client";
+import type { ContentListener, Preview } from "@bgunnarsson/binbraco-client";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -10,7 +10,7 @@ type Page = { name: string; binbraco?: true };
 /** Stands in for the page client's connection, so a test can hand the app drafts. */
 const client = vi.hoisted(() => ({ preview: undefined as (Preview<unknown> & { listeners: Array<ContentListener<unknown>> }) | undefined }));
 
-vi.mock("@binbraco/client", async (original) => ({
+vi.mock("@bgunnarsson/binbraco-client", async (original) => ({
   ...(await original<object>()),
   connect: () => client.preview,
   isPreview: () => client.preview !== undefined,

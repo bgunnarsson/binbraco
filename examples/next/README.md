@@ -1,7 +1,7 @@
 # Next.js example
 
 This repo's `CMS` site rendered by Next.js App Router with server components, and edited in the
-Visual tab through `@binbraco/react/next`. It mirrors `examples/vite-react`: the same pages, blocks
+Visual tab through `@bgunnarsson/binbraco-react/next`. It mirrors `examples/vite-react`: the same pages, blocks
 and markers.
 
 ## Running it

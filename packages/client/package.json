@@ -1,5 +1,5 @@
 {
-  "name": "@binbraco/client",
+  "name": "@bgunnarsson/binbraco-client",
   "version": "0.0.0",
   "description": "The page side of Binbraco's visual editor, and the markers and preview connection for headless frontends.",
   "type": "module",

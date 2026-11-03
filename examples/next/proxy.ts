@@ -1,4 +1,4 @@
-import { binbracoProxy } from "@binbraco/react/next";
+import { binbracoProxy } from "@bgunnarsson/binbraco-react/next";
 import type { NextRequest } from "next/server";
 
 export function proxy(request: NextRequest) {

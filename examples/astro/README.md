@@ -5,7 +5,7 @@ the Visual tab. It mirrors `examples/vite-react`: the same pages and blocks, mar
 and `bbBlock` on the same elements. The project list's projects are a React island with a sector
 filter.
 
-It uses `@binbraco/client` directly; Astro needs no adapter package.
+It uses `@bgunnarsson/binbraco-client` directly; Astro needs no adapter package.
 
 | File | What it does |
 | --- | --- |

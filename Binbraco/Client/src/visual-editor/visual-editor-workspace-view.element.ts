@@ -12,7 +12,7 @@ import {
   type PageChange,
   type PageIssue,
   type PageMessage,
-} from "@binbraco/client";
+} from "@bgunnarsson/binbraco-client";
 import { css, customElement, html, nothing, state, svg } from "@umbraco-cms/backoffice/external/lit";
 import { firstValueFrom } from "@umbraco-cms/backoffice/external/rxjs";
 import { UMB_DOCUMENT_WORKSPACE_CONTEXT } from "@umbraco-cms/backoffice/document";

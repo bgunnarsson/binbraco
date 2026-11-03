@@ -10,9 +10,9 @@ const config: NextConfig = {
     // The workspace packages export TypeScript sources, whose `.js` imports Turbopack does not map
     // to `.ts`. This takes their builds instead, as an installed package would.
     resolveAlias: {
-      "@binbraco/client": "../../packages/client/dist/index.js",
-      "@binbraco/client/server": "../../packages/client/dist/server.js",
-      "@binbraco/react/next": "../../packages/react/dist/next.js",
+      "@bgunnarsson/binbraco-client": "../../packages/client/dist/index.js",
+      "@bgunnarsson/binbraco-client/server": "../../packages/client/dist/server.js",
+      "@bgunnarsson/binbraco-react/next": "../../packages/react/dist/next.js",
     },
   },
   // The site's stylesheet and media live on the CMS.

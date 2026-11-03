@@ -9,6 +9,6 @@ declare namespace App {
     /** The document at this path, or in the Visual tab's frame the editor's draft whatever the path. */
     page?: import("./delivery").Item;
     /** Set only in the Visual tab's frame. */
-    preview?: import("@binbraco/client").PreviewGrant;
+    preview?: import("@bgunnarsson/binbraco-client").PreviewGrant;
   }
 }

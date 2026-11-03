@@ -1,4 +1,4 @@
-import { bbField, useBinbracoContent } from "@binbraco/react";
+import { bbField, useBinbracoContent } from "@bgunnarsson/binbraco-react";
 import { useEffect } from "react";
 import { Link, useLocation } from "react-router";
 import { fetchItem, fetchItems, usePublished, type Item } from "./delivery.js";

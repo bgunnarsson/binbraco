@@ -1,4 +1,4 @@
-import { BinbracoPreview } from "@binbraco/react/next";
+import { BinbracoPreview } from "@bgunnarsson/binbraco-react/next";
 import type { ReactNode } from "react";
 
 export default function RootLayout({ children }: { children: ReactNode }) {

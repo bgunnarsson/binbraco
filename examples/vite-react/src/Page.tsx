@@ -1,4 +1,4 @@
-import { bbField } from "@binbraco/react";
+import { bbField } from "@bgunnarsson/binbraco-react";
 import { Blocks } from "./Blocks.js";
 import { fetchItems, usePublished, type BlockList, type Item, type Media } from "./delivery.js";
 import { ProjectGrid } from "./ProjectGrid.js";

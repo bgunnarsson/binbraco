@@ -1,10 +1,10 @@
-import { fetchDraft, type ContentQuery } from "@binbraco/client";
-import { enterPreview, previewHeaders, readPreview } from "@binbraco/client/server";
+import { fetchDraft, type ContentQuery } from "@bgunnarsson/binbraco-client";
+import { enterPreview, previewHeaders, readPreview } from "@bgunnarsson/binbraco-client/server";
 import { headers } from "next/headers";
 import { NextResponse, type NextRequest } from "next/server";
 import { BinbracoRefresh } from "./next-refresh.js";
 
-export { bbBlock, bbField } from "@binbraco/client";
+export { bbBlock, bbField } from "@bgunnarsson/binbraco-client";
 
 /**
  * For the app's `proxy.ts`. Spends a frame URL's ticket and redirects to the clean URL with the

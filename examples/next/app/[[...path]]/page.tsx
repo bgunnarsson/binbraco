@@ -1,4 +1,4 @@
-import { bbField } from "@binbraco/react/next";
+import { bbField } from "@bgunnarsson/binbraco-react/next";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { fetchItem, fetchItems, loadPage, type Item } from "../../components/delivery";

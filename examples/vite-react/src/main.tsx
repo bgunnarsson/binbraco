@@ -1,4 +1,4 @@
-import { BinbracoPreview } from "@binbraco/react";
+import { BinbracoPreview } from "@bgunnarsson/binbraco-react";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";

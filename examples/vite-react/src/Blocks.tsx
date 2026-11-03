@@ -1,4 +1,4 @@
-import { bbBlock, bbField } from "@binbraco/react";
+import { bbBlock, bbField } from "@bgunnarsson/binbraco-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { fetchItems, usePublished, type BlockList, type Item, type Media } from "./delivery.js";

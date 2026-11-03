@@ -1,5 +1,5 @@
 {
-  "name": "@binbraco/react",
+  "name": "@bgunnarsson/binbraco-react",
   "version": "0.0.0",
   "description": "Binbraco's visual editor for a React frontend: the draft in preview, published content otherwise.",
   "type": "module",
@@ -36,7 +36,7 @@
     }
   },
   "dependencies": {
-    "@binbraco/client": "workspace:*"
+    "@bgunnarsson/binbraco-client": "workspace:*"
   },
   "devDependencies": {
     "@types/react": "^19.3.0",

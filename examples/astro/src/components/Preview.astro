@@ -4,7 +4,7 @@ type Props = { backofficeOrigin: string };
 ---
 <meta name="binbraco-backoffice" content={Astro.props.backofficeOrigin} />
 <script>
-  import { connectRendered } from "@binbraco/client";
+  import { connectRendered } from "@bgunnarsson/binbraco-client";
 
   // Page Check and found images mark elements, and React reports a mark it finds in an island it is
   // hydrating, so the islands that hydrate on load go first.

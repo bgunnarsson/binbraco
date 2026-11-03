@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import type { RenderedOptions } from "@binbraco/client";
+import type { RenderedOptions } from "@bgunnarsson/binbraco-client";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { beforeAll, describe, expect, it, vi } from "vitest";
@@ -8,7 +8,7 @@ import { BinbracoRefresh } from "./next-refresh.js";
 /** Stands in for the page client's connection and Next's router, so a test can ask for renders and answer them. */
 const page = vi.hoisted(() => ({ options: undefined as RenderedOptions | undefined, refresh: vi.fn() }));
 
-vi.mock("@binbraco/client", async (original) => ({
+vi.mock("@bgunnarsson/binbraco-client", async (original) => ({
   ...(await original<object>()),
   connectRendered: (options: RenderedOptions) => (page.options = options),
 }));
