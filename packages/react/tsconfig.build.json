@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "declaration": true,
+    "outDir": "dist",
+    "rootDir": "src",
+    /* The workspace's client resolves to its sources, which are not this package's to emit. */
+    "paths": { "@binbraco/client": [ "../client/dist/index.d.ts" ] }
+  },
+  "exclude": [ "src/**/*.test.tsx" ]
+}
