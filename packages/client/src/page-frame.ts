@@ -8,6 +8,7 @@ import {
   OUTLINE_ATTRIBUTE,
   TOOLBAR_ATTRIBUTE,
 } from "./attributes.js";
+import { findIdentified } from "./element-ids.js";
 import type { PageChange } from "./page-changes.js";
 
 const BLOCK_TOOLS = `[${TOOLBAR_ATTRIBUTE}], [${ADD_ATTRIBUTE}]`;
@@ -346,8 +347,10 @@ export function patchText(page: Document, changes: Array<TextChange>) {
 
 export function markChanges(page: Document, changes: Array<PageChange>) {
   clearChanges(page);
-  for (const { kind, element } of changes) {
-    element?.setAttribute(CHANGE_ATTRIBUTE, kind);
+  for (const { kind, elementId } of changes) {
+    if (elementId) {
+      findIdentified(page, elementId)?.setAttribute(CHANGE_ATTRIBUTE, kind);
+    }
   }
 }
 
@@ -357,7 +360,12 @@ export function clearChanges(page: Document) {
   }
 }
 
-export function showElement(element: Element) {
+export function showElement(page: Document, elementId: string) {
+  const element = findIdentified(page, elementId);
+  if (!element) {
+    return;
+  }
+
   element.scrollIntoView({ behavior: "smooth", block: "center" });
   element.animate(
     [{ outline: "4px solid #3544b1", outlineOffset: "2px" }, { outline: "4px solid transparent", outlineOffset: "2px" }],

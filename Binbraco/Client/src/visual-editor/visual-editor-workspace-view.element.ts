@@ -588,6 +588,13 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
     }
   }
 
+  #showElement(elementId?: string) {
+    const page = this.#frame()?.contentDocument;
+    if (page && elementId) {
+      showElement(page, elementId);
+    }
+  }
+
   #renderChanges() {
     if (!this.#publishedUrl) {
       return html`<p class="empty">This page has not been published, so all of it is new.</p>`;
@@ -598,7 +605,7 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
     }
 
     return this._changes.map((change) => html`
-      <button class="item" ?disabled=${!change.element} @click=${() => change.element && showElement(change.element)}>
+      <button class="item" ?disabled=${!change.elementId} @click=${() => this.#showElement(change.elementId)}>
         <span class="tag ${change.kind}">${CHANGE_LABELS[change.kind]}</span>
         <span>${change.label}</span>
       </button>
@@ -611,7 +618,7 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
     }
 
     return this._issues.map((issue) => html`
-      <button class="item" ?disabled=${!issue.element} @click=${() => issue.element && showElement(issue.element)}>
+      <button class="item" ?disabled=${!issue.elementId} @click=${() => this.#showElement(issue.elementId)}>
         <span class="tag ${issue.severity}">${issue.severity === "error" ? "Error" : "Warning"}</span>
         <span>${issue.message}</span>
       </button>

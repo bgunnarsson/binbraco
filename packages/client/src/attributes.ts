@@ -7,3 +7,4 @@ export const CHANGE_ATTRIBUTE = "data-binbraco-change";
 export const TOOLBAR_ATTRIBUTE = "data-binbraco-toolbar";
 export const OUTLINE_ATTRIBUTE = "data-binbraco-outline";
 export const ADD_ATTRIBUTE = "data-binbraco-add";
+export const ID_ATTRIBUTE = "data-binbraco-id";

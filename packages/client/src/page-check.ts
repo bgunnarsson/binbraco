@@ -1,10 +1,11 @@
 import { FIELD_ATTRIBUTE } from "./attributes.js";
+import { identify } from "./element-ids.js";
 
 const TITLE_LIMIT = 60;
 const DESCRIPTION_LIMIT = 160;
 const VAGUE_LINK_TEXT = new Set(["click here", "here", "read more", "more", "learn more", "link"]);
 
-export type PageIssue = { severity: "error" | "warning"; message: string; element?: Element };
+export type PageIssue = { severity: "error" | "warning"; message: string; elementId?: string };
 
 function checkMetadata(page: Document): Array<PageIssue> {
   const issues: Array<PageIssue> = [];
@@ -35,16 +36,16 @@ function checkHeadings(page: Document): Array<PageIssue> {
     issues.push({ severity: "error", message: "The page has no main heading (h1)." });
   }
   for (const extra of mainHeadings.slice(1)) {
-    issues.push({ severity: "warning", message: `There is more than one main heading: "${extra.textContent?.trim()}".`, element: extra });
+    issues.push({ severity: "warning", message: `There is more than one main heading: "${extra.textContent?.trim()}".`, elementId: identify(extra) });
   }
 
   let previousLevel = 0;
   for (const heading of headings) {
     const level = Number(heading.localName[1]);
     if (!heading.textContent?.trim()) {
-      issues.push({ severity: "error", message: "A heading is empty.", element: heading });
+      issues.push({ severity: "error", message: "A heading is empty.", elementId: identify(heading) });
     } else if (previousLevel && level > previousLevel + 1) {
-      issues.push({ severity: "warning", message: `"${heading.textContent.trim()}" skips from h${previousLevel} to h${level}.`, element: heading });
+      issues.push({ severity: "warning", message: `"${heading.textContent.trim()}" skips from h${previousLevel} to h${level}.`, elementId: identify(heading) });
     }
     previousLevel = level;
   }
@@ -58,9 +59,9 @@ function checkImages(page: Document): Array<PageIssue> {
   for (const image of page.body.querySelectorAll("img")) {
     const alt = image.getAttribute("alt");
     if (alt === null) {
-      issues.push({ severity: "error", message: "An image has no alt text.", element: image });
+      issues.push({ severity: "error", message: "An image has no alt text.", elementId: identify(image) });
     } else if (!alt.trim() && image.closest(`[${FIELD_ATTRIBUTE}]`)) {
-      issues.push({ severity: "warning", message: "An image editors choose has empty alt text, so screen readers skip it.", element: image });
+      issues.push({ severity: "warning", message: "An image editors choose has empty alt text, so screen readers skip it.", elementId: identify(image) });
     }
   }
 
@@ -76,13 +77,13 @@ function checkLinks(page: Document): Array<PageIssue> {
     const href = link.getAttribute("href");
 
     if (!named) {
-      issues.push({ severity: "error", message: "A link has no text.", element: link });
+      issues.push({ severity: "error", message: "A link has no text.", elementId: identify(link) });
     } else if (VAGUE_LINK_TEXT.has(text.toLowerCase())) {
-      issues.push({ severity: "warning", message: `"${text}" does not say where the link goes.`, element: link });
+      issues.push({ severity: "warning", message: `"${text}" does not say where the link goes.`, elementId: identify(link) });
     }
 
     if (!href || href === "#") {
-      issues.push({ severity: "error", message: `The link "${text}" goes nowhere.`, element: link });
+      issues.push({ severity: "error", message: `The link "${text}" goes nowhere.`, elementId: identify(link) });
     }
   }
 

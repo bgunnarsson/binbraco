@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from "vitest";
 import { MEDIA_ATTRIBUTE } from "./attributes.js";
+import { findIdentified, identify } from "./element-ids.js";
 import { clearMedia, markMedia } from "./media-fields.js";
 import { comparePages } from "./page-changes.js";
 import { checkPage } from "./page-check.js";
@@ -70,6 +71,13 @@ describe("page check", () => {
   it("treats empty alt outside a field as decorative", () => {
     expect(messages('<h1>A</h1><img alt="">', '<title>x</title><meta name="description" content="y">')).toEqual([]);
   });
+
+  it("names the element an issue is about, so the panel can find it again", () => {
+    const checked = page('<h1>A</h1><img id="photo">');
+    const [issue] = checkPage(checked).filter((found) => found.elementId);
+    expect(findIdentified(checked, issue.elementId!)?.id).toBe("photo");
+    expect(identify(checked.querySelector("img")!)).toBe(issue.elementId);
+  });
 });
 
 describe("page changes", () => {
@@ -83,9 +91,17 @@ describe("page changes", () => {
   });
 
   it("names the changed field inside a block", () => {
-    const changes = comparePages(page(block("a", "New")), page(block("a", "Old")));
+    const draft = page(block("a", "New"));
+    const changes = comparePages(draft, page(block("a", "Old")));
     expect(changes).toHaveLength(1);
-    expect(changes[0].element?.localName).toBe("h2");
+    expect(findIdentified(draft, changes[0].elementId!)?.localName).toBe("h2");
+  });
+
+  it("does not count the ids it gives elements as changes", () => {
+    const draft = page(block("a", "One"));
+    identify(draft.querySelector("h2")!);
+    identify(draft.querySelector("[data-binbraco-block]")!);
+    expect(kinds(draft.body.innerHTML, block("a", "One"))).toEqual([]);
   });
 
   it("finds added, removed and moved blocks", () => {
