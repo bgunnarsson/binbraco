@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import type { UmbPropertyElement } from "@umbraco-cms/backoffice/property";
 import { describe, expect, it, vi } from "vitest";
-import { blockField, blockKeys, blockProperty, duplicateBlock, editableMarkup, fieldValues, findBlock, moveBlock, plainText, removeBlock, setBlockField, type BlockListValue } from "./block-values.js";
+import { blockChain, blockData, blockField, blockKeys, blockProperty, duplicateBlock, editableMarkup, fieldValues, findBlock, moveBlock, plainText, removeBlock, setBlockField, type BlockValue } from "./block-values.js";
 import { editDictionaryItem, findDictionaryItem, type DictionaryEditSteps } from "./dictionary-edit.js";
 import { EditHistory } from "./edit-history.js";
 import { addBlockAfter, addBlockBefore, revealField, showBlock, tabMark } from "./form-navigation.js";
@@ -14,7 +14,7 @@ vi.mock("@umbraco-cms/backoffice/id", () => {
   return { UmbId: { new: () => `new-${++id}` } };
 });
 
-const blocks = (): BlockListValue => ({
+const blocks = (): BlockValue => ({
   layout: { "Umbraco.BlockList": [{ contentKey: "a", settingsKey: "s" }, { contentKey: "b" }] },
   contentData: [
     { key: "a", values: [{ alias: "heading", value: "One" }] },
@@ -24,12 +24,12 @@ const blocks = (): BlockListValue => ({
   expose: [{ contentKey: "a" }, { contentKey: "b" }],
 });
 
-const order = (value: BlockListValue) => value.layout["Umbraco.BlockList"]!.map((entry) => entry.contentKey);
+const order = (value: BlockValue) => value.layout["Umbraco.BlockList"]!.map((entry) => entry.contentKey);
 
 describe("block values", () => {
   it("finds the property holding a block", () => {
     const found = findBlock([{ alias: "title", value: "x" }, { alias: "blocks", value: blocks() }], "b");
-    expect(found).toMatchObject({ alias: "blocks", index: 1 });
+    expect(found).toMatchObject({ alias: "blocks" });
   });
 
   it("moves within the list and stops at its ends", () => {
@@ -63,6 +63,87 @@ describe("block values", () => {
   });
 });
 
+describe("block values in other block editors", () => {
+  /** A grid row holding a column in an area, beside a block with a Block List in its field. */
+  const grid = (): BlockValue => ({
+    layout: {
+      "Umbraco.BlockGrid": [
+        { contentKey: "row", areas: [{ key: "area", items: [{ contentKey: "col", settingsKey: "cs" }, { contentKey: "col2" }] }] },
+        { contentKey: "holder" },
+      ],
+    },
+    contentData: [
+      { key: "row", values: [] },
+      { key: "col", values: [{ alias: "heading", value: "Column" }] },
+      { key: "col2", values: [] },
+      { key: "holder", contentTypeKey: "holder-type", values: [{ alias: "items", value: blocks() }] },
+    ],
+    settingsData: [{ key: "cs", values: [] }],
+    expose: [{ contentKey: "row" }, { contentKey: "col" }, { contentKey: "col2" }, { contentKey: "holder" }],
+  });
+  const areaOrder = (value: BlockValue) => value.layout["Umbraco.BlockGrid"]![0].areas![0].items.map((entry) => entry.contentKey);
+  const nested = (value: BlockValue) => blockField(value, "holder", "items") as BlockValue;
+
+  it("finds, reads and sets blocks in a grid's areas and in another block's field", () => {
+    const values = [{ alias: "grid", value: grid() }];
+    expect(findBlock(values, "col")?.alias).toBe("grid");
+    expect(findBlock(values, "b")?.alias).toBe("grid");
+    expect(blockProperty(values, "b")).toBe("grid");
+    expect(blockField(grid(), "b", "heading")).toBe("Two");
+    expect(blockField(setBlockField(grid(), "b", "heading", "Deep"), "b", "heading")).toBe("Deep");
+    expect(blockData(grid(), "holder")?.contentTypeKey).toBe("holder-type");
+  });
+
+  it("lists texts and toolbar blocks at every depth, but no toolbar for a Single Block", () => {
+    const single = { layout: { "Umbraco.SingleBlock": [{ contentKey: "one" }] }, contentData: [{ key: "one", values: [{ alias: "title", value: "Single" }] }] };
+    const values = [{ alias: "grid", value: grid() }, { alias: "single", value: single }];
+
+    expect(fieldValues(values, plainText)).toEqual([
+      { blockKey: "col", alias: "heading", value: "Column" },
+      { blockKey: "a", alias: "heading", value: "One" },
+      { blockKey: "b", alias: "heading", value: "Two" },
+      { blockKey: "one", alias: "title", value: "Single" },
+    ]);
+    expect(blockKeys(values)).toEqual(["row", "col", "col2", "holder", "a", "b"]);
+  });
+
+  it("moves within a grid area and within a nested list", () => {
+    expect(areaOrder(moveBlock(grid(), "col2", -1))).toEqual(["col2", "col"]);
+    expect(order(nested(moveBlock(grid(), "b", -1)))).toEqual(["b", "a"]);
+  });
+
+  it("removes a grid block with the blocks in its areas", () => {
+    const value = removeBlock(grid(), "row");
+    expect(value.layout["Umbraco.BlockGrid"]!.map((entry) => entry.contentKey)).toEqual(["holder"]);
+    expect(value.contentData.map((data) => data.key)).toEqual(["holder"]);
+    expect(value.settingsData).toEqual([]);
+    expect(value.expose).toEqual([{ contentKey: "holder" }]);
+  });
+
+  it("duplicates a block under new keys, all the way down", () => {
+    const value = duplicateBlock(grid(), "holder");
+    const copy = value.layout["Umbraco.BlockGrid"]![2];
+    const copiedList = blockField(value, copy.contentKey, "items") as BlockValue;
+    const keys = (list: BlockValue) => list.contentData.map((data) => data.key);
+
+    expect(copy.contentKey).not.toBe("holder");
+    expect(keys(copiedList)).toHaveLength(2);
+    expect(keys(copiedList)).not.toContain("a");
+    expect(order(copiedList)).toEqual(keys(copiedList));
+    expect(copiedList.expose!.map((item) => item.contentKey).sort()).toEqual([...keys(copiedList)].sort());
+
+    const row = duplicateBlock(grid(), "row").layout["Umbraco.BlockGrid"]![1];
+    expect(row.areas![0].items.map((entry) => entry.contentKey)).not.toContain("col");
+    expect(row.areas![0].items[0].settingsKey).not.toBe("cs");
+  });
+
+  it("gives the blocks to open, outermost first, to reach a nested block", () => {
+    expect(blockChain(grid(), "col")).toEqual([{ blockKey: "col" }]);
+    expect(blockChain(grid(), "b")).toEqual([{ blockKey: "holder", field: "items" }, { blockKey: "b" }]);
+    expect(blockChain(grid(), "missing")).toBeUndefined();
+  });
+});
+
 describe("texts pushed to the page", () => {
   it("lists texts on the document and in blocks", () => {
     const values = [{ alias: "title", value: "Home" }, { alias: "blocks", value: setBlockField(blocks(), "b", "heading", "Three") }];
@@ -93,6 +174,12 @@ describe("media fields", () => {
       { alias: "image", mediaKey: "m1" },
       { blockKey: "a", alias: "photo", mediaKey: "m2" },
     ]);
+  });
+
+  it("lists media in nested blocks", () => {
+    const inner = { contentData: [{ key: "b", values: [{ alias: "photo", value: picked("m3") }] }] };
+    const outer = { contentData: [{ key: "a", values: [{ alias: "items", value: inner }] }] };
+    expect(mediaReferences([{ alias: "blocks", value: outer }])).toEqual([{ blockKey: "b", alias: "photo", mediaKey: "m3" }]);
   });
 });
 
@@ -221,13 +308,13 @@ describe("adding a block from the page", () => {
     return ids;
   };
 
-  it("uses the inline button on the chosen side of the block", () => {
+  it("uses the inline button on the chosen side of the block", async () => {
     const root = form();
     const ids = clicked(root);
 
-    addBlockBefore(root, "b");
-    addBlockAfter(root, "a");
-    addBlockBefore(root, "a");
+    await addBlockBefore(root, [{ blockKey: "b" }]);
+    await addBlockAfter(root, [{ blockKey: "a" }]);
+    await addBlockBefore(root, [{ blockKey: "a" }]);
 
     expect(ids).toEqual(["before-b", "before-b", "before-a"]);
   });

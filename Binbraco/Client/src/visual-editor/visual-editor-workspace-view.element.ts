@@ -26,6 +26,8 @@ import { UmbVariantId } from "@umbraco-cms/backoffice/variant";
 import { UmbTiptapRteContext, type Editor } from "@umbraco-cms/backoffice/tiptap";
 import { postVisualEditorSessions } from "../api/sdk.gen.js";
 import {
+  blockChain,
+  blockData,
   blockField,
   blockKeys,
   blockProperty,
@@ -38,7 +40,7 @@ import {
   plainText,
   removeBlock,
   setBlockField,
-  type BlockListValue,
+  type BlockValue,
 } from "./block-values.js";
 import { dictionaryEditSteps, editDictionaryItem } from "./dictionary-edit.js";
 import { EditHistory } from "./edit-history.js";
@@ -324,14 +326,15 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
     }
 
     if (action === "add-above" || action === "add-below") {
-      if (this._form) {
-        await this.#showBlock(this._form, blockKey);
-        (action === "add-above" ? addBlockBefore : addBlockAfter)(this._form, blockKey);
+      const chain = blockChain(found.value, blockKey);
+      if (this._form && chain) {
+        await this.#showBlock(this._form, chain[0].blockKey);
+        await (action === "add-above" ? addBlockBefore : addBlockAfter)(this._form, chain);
       }
       return;
     }
 
-    const changes: Record<Exclude<BlockAction, "add-above" | "add-below">, (value: BlockListValue) => BlockListValue> = {
+    const changes: Record<Exclude<BlockAction, "add-above" | "add-below">, (value: BlockValue) => BlockValue> = {
       up: (value) => moveBlock(value, blockKey, -1),
       down: (value) => moveBlock(value, blockKey, 1),
       duplicate: (value) => duplicateBlock(value, blockKey),
@@ -561,9 +564,11 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
       return;
     }
 
-    if (blockKey) {
-      await this.#showBlock(this._form, blockKey);
-      openBlock(this._form, blockKey, alias);
+    const found = blockKey ? findBlock(this.#visibleValues(), blockKey) : undefined;
+    const chain = found && blockChain(found.value, blockKey!);
+    if (chain) {
+      await this.#showBlock(this._form, chain[0].blockKey);
+      await openBlock(this._form, chain, alias);
     } else if (alias) {
       if (this._formHidden) {
         this.#setFormFloating(true);
@@ -580,7 +585,7 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
 
   async #richTextConfiguration({ blockKey, alias }: FrameTarget) {
     const block = blockKey ? findBlock(this.#visibleValues(), blockKey) : undefined;
-    const contentTypeKey = block?.value.contentData.find((data) => data.key === blockKey)?.contentTypeKey;
+    const contentTypeKey = block && blockData(block.value, blockKey!)?.contentTypeKey;
     const dataType = contentTypeKey
       ? await findBlockDataType(this, contentTypeKey, alias!)
       : (await this.#workspace?.structure.getPropertyStructureByAlias(alias!))?.dataType.unique;

@@ -16,6 +16,16 @@ function snippet(element: Element) {
   return text.length > SNIPPET_LENGTH ? `${text.slice(0, SNIPPET_LENGTH)}…` : text || "An element with no text";
 }
 
+/** A block's markup with the blocks inside it left empty, because each of those is compared on its own. */
+function ownMarkup(block: Element) {
+  const copy = block.cloneNode(true) as Element;
+  for (const inner of copy.querySelectorAll(`[${BLOCK_ATTRIBUTE}]`)) {
+    inner.replaceChildren();
+  }
+
+  return normalise(copy.outerHTML);
+}
+
 function blocksByKey(page: Document) {
   return new Map([...page.querySelectorAll(`[${BLOCK_ATTRIBUTE}]`)].map((block) => [block.getAttribute(BLOCK_ATTRIBUTE)!, block]));
 }
@@ -73,7 +83,7 @@ function compareBlocks(draft: Document, published: Document): Array<PageChange> 
       continue;
     }
 
-    if (normalise(counterpart.outerHTML) !== normalise(block.outerHTML)) {
+    if (ownMarkup(counterpart) !== ownMarkup(block)) {
       const fields = compareFields(block, counterpart, block);
       changes.push(...(fields.length ? fields : [{ kind: "changed" as const, label: snippet(block), elementId: identify(block) }]));
     }

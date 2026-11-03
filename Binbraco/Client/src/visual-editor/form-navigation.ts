@@ -1,5 +1,7 @@
-import { UMB_BLOCK_ENTRY_CONTEXT, UMB_BLOCK_WORKSPACE_CONTEXT } from "@umbraco-cms/backoffice/block";
-import { UmbContextConsumer } from "@umbraco-cms/backoffice/context-api";
+import { UMB_BLOCK_ENTRY_CONTEXT, UMB_BLOCK_MANAGER_CONTEXT, UMB_BLOCK_WORKSPACE_CONTEXT } from "@umbraco-cms/backoffice/block";
+import { UmbContextConsumer, type UmbContextMinimal, type UmbContextToken } from "@umbraco-cms/backoffice/context-api";
+import { filter, firstValueFrom } from "@umbraco-cms/backoffice/external/rxjs";
+import { UMB_MODAL_CONTEXT } from "@umbraco-cms/backoffice/modal";
 import type { UmbContentTypeStructureManager } from "@umbraco-cms/backoffice/content-type";
 import { UmbPropertyElement } from "@umbraco-cms/backoffice/property";
 import { encodeFolderName } from "@umbraco-cms/backoffice/router";
@@ -104,7 +106,8 @@ export async function showField(form: HTMLElement, structure: FormStructure | un
 
 /** Brings the form to the tab holding a block, which is the tab of the property it belongs to. */
 export async function showBlock(form: HTMLElement, structure: FormStructure | undefined, blockKey: string, alias?: string) {
-  await findOnTab(form.shadowRoot ?? form, structure, alias, () => findEntry(form, blockKey));
+  const root = form.shadowRoot ?? form;
+  await findOnTab(root, structure, alias, () => findEntry(root, blockKey));
 }
 
 export async function revealField(form: HTMLElement, alias: string) {
@@ -114,38 +117,63 @@ export async function revealField(form: HTMLElement, alias: string) {
   }
 }
 
-/** Finds the rendered entry of a block in the form. */
-function findEntry(form: HTMLElement, blockKey: string) {
-  return findDeep(
-    form.shadowRoot ?? form,
-    (element) => (element as Element & { contentKey?: string }).contentKey === blockKey,
-  );
+/** Finds every element under root, through nested shadow roots, that matches. */
+function findAllDeep(root: ParentNode, matches: (element: Element) => boolean): Array<HTMLElement> {
+  return [...root.querySelectorAll("*")].flatMap((element) => [
+    ...(matches(element) ? [element as HTMLElement] : []),
+    ...(element.shadowRoot ? findAllDeep(element.shadowRoot, matches) : []),
+  ]);
+}
+
+/** Finds the rendered entry of a block, in the form or in an open block's editor. */
+function findEntry(root: ParentNode, blockKey: string) {
+  return findDeep(root, (element) => (element as Element & { contentKey?: string }).contentKey === blockKey);
+}
+
+export type BlockChain = Array<{ blockKey: string; field?: string }>;
+
+/**
+ * Opens the editors of the blocks holding a block, outermost first, each on the tab of the field
+ * holding the next, and gives back where the block's own entry renders.
+ */
+async function openHolders(form: HTMLElement, chain: BlockChain) {
+  let root: ParentNode = form.shadowRoot ?? form;
+  for (const [index, { blockKey, field }] of chain.slice(0, -1).entries()) {
+    const entry = await waitFor(() => findEntry(root, blockKey));
+    const modal = entry && (await editEntry(entry));
+    if (!modal) {
+      return undefined;
+    }
+
+    await findOnTab(modal.root, modal.structure, field, () => findEntry(modal.root, chain[index + 1].blockKey));
+    root = modal.root;
+  }
+
+  return root;
 }
 
 /** Opens a block's editor beside the preview, sending its edits to the document as they are typed. */
-export function openBlock(form: HTMLElement, blockKey: string, alias?: string) {
-  const entry = findEntry(form, blockKey);
-  if (!entry) {
-    return;
+export async function openBlock(form: HTMLElement, chain: BlockChain, alias?: string) {
+  const root = await openHolders(form, chain);
+  const entry = root && (await waitFor(() => findEntry(root, chain[chain.length - 1].blockKey)));
+  const modal = entry && (await editEntry(entry));
+  const property = modal && alias ? await findOnTab(modal.root, modal.structure, alias, () => findProperty(modal.root, alias)) : undefined;
+  if (property) {
+    await revealProperty(property);
   }
-
-  const consumer = new UmbContextConsumer(entry, UMB_BLOCK_ENTRY_CONTEXT, (block) => {
-    consumer.destroy();
-    block?.edit();
-    prepareModal(alias);
-  });
-  consumer.hostConnected();
 }
 
 /** Opens Umbraco's block catalogue to insert directly above a block: its inline button sits before each entry. */
-export function addBlockBefore(form: HTMLElement, blockKey: string) {
-  const button = findEntry(form, blockKey)?.previousElementSibling;
+export async function addBlockBefore(form: HTMLElement, chain: BlockChain) {
+  const root = await openHolders(form, chain);
+  const button = root && findEntry(root, chain[chain.length - 1].blockKey)?.previousElementSibling;
   clickCreateButton(button?.localName === "uui-button-inline-create" ? button : undefined);
 }
 
 /** Opens Umbraco's block catalogue to insert directly below a block. */
-export function addBlockAfter(form: HTMLElement, blockKey: string) {
-  const entry = findEntry(form, blockKey);
+export async function addBlockAfter(form: HTMLElement, chain: BlockChain) {
+  const root = await openHolders(form, chain);
+  const entry = root && findEntry(root, chain[chain.length - 1].blockKey);
   const next = entry?.nextElementSibling;
   const button = next?.localName === "uui-button-inline-create"
     ? next
@@ -156,7 +184,7 @@ export function addBlockAfter(form: HTMLElement, blockKey: string) {
 function clickCreateButton(button?: Element | null) {
   const link = button && findDeep((button as HTMLElement).shadowRoot ?? button, (element) => element.matches("a, button"));
   (link as HTMLElement | undefined)?.click();
-  narrowModal();
+  waitFor(newestSidebar).then((sidebar) => sidebar && narrow(sidebar));
 }
 
 function findModals() {
@@ -164,49 +192,67 @@ function findModals() {
   return modals && (modals.shadowRoot ?? modals);
 }
 
-/** The default width and backdrop of a block modal would hide the preview being edited. */
-function narrowModal() {
-  const deadline = performance.now() + RENDER_WAIT;
-
-  const attempt = () => {
-    const modals = findModals();
-    const sidebar = modals && findDeep(modals, (element) => element.localName === "uui-modal-sidebar");
-    if (sidebar) {
-      sidebar.setAttribute("size", "small");
-      sidebar.style.setProperty("--uui-modal-color-backdrop", "transparent");
-    } else if (performance.now() < deadline) {
-      requestAnimationFrame(attempt);
-    }
-  };
-
-  attempt();
+/** The sidebar of the block editor opened last: one opened from inside another stacks on it. */
+function newestSidebar() {
+  const modals = findModals();
+  const sidebars = modals ? findAllDeep(modals, (element) => element.localName === "uui-modal-sidebar") : [];
+  return sidebars[sidebars.length - 1];
 }
 
-function prepareModal(alias?: string) {
-  narrowModal();
-  const deadline = performance.now() + RENDER_WAIT;
+/** The default width and backdrop of a block modal would hide the preview being edited. */
+function narrow(sidebar: HTMLElement) {
+  sidebar.setAttribute("size", "small");
+  sidebar.style.setProperty("--uui-modal-color-backdrop", "transparent");
+}
 
-  const attempt = () => {
-    const modals = findModals();
-    const anyProperty = modals && findDeep(modals, (element) => element instanceof UmbPropertyElement);
-    if (!anyProperty) {
-      if (performance.now() < deadline) {
-        requestAnimationFrame(attempt);
-      }
-      return;
+/**
+ * Opens a block's editor and sends its edits to the document as they are typed. Umbraco puts a
+ * block back as it was when its editor closes without submitting only in its own live editing mode,
+ * which this is not, so closing puts back what the block held when it opened.
+ */
+async function editEntry(entry: HTMLElement) {
+  const before = newestSidebar();
+  const block = await consume(entry, UMB_BLOCK_ENTRY_CONTEXT);
+  block?.edit();
+
+  const sidebar = await waitFor(() => {
+    const newest = newestSidebar();
+    return newest !== before ? newest : undefined;
+  });
+  const property = sidebar && (await waitFor(() => findDeep(sidebar, (element) => element instanceof UmbPropertyElement)));
+  if (!sidebar || !property) {
+    return undefined;
+  }
+
+  narrow(sidebar);
+  const [workspace, manager, modal] = await Promise.all([
+    consume(property, UMB_BLOCK_WORKSPACE_CONTEXT),
+    consume(property, UMB_BLOCK_MANAGER_CONTEXT),
+    consume(property, UMB_MODAL_CONTEXT),
+  ]);
+  if (!workspace) {
+    return undefined;
+  }
+
+  const content = await firstValueFrom(workspace.content.data.pipe(filter((data) => data !== undefined)));
+  const settings = workspace.settings.getData();
+  workspace.establishLiveSync();
+  modal?.onSubmit().catch(() => {
+    manager?.setOneContent(content!);
+    if (settings) {
+      manager?.setOneSettings(settings);
     }
+  });
 
-    const workspace = new UmbContextConsumer(anyProperty, UMB_BLOCK_WORKSPACE_CONTEXT, async (context) => {
-      workspace.destroy();
-      context?.establishLiveSync();
+  return { root: sidebar as ParentNode, structure: workspace.content.structure };
+}
 
-      const property = alias ? await findOnTab(modals, context?.content.structure, alias, () => findProperty(modals, alias)) : undefined;
-      if (property) {
-        await revealProperty(property);
-      }
+function consume<T extends UmbContextMinimal>(host: Element, token: UmbContextToken<T>) {
+  return new Promise<T | undefined>((resolve) => {
+    const consumer = new UmbContextConsumer(host, token, (context) => {
+      consumer.destroy();
+      resolve(context);
     });
-    workspace.hostConnected();
-  };
-
-  attempt();
+    consumer.hostConnected();
+  });
 }

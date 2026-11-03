@@ -114,6 +114,11 @@ describe("page changes", () => {
       .toEqual(["moved: Two", "moved: One", "added: New", "removed: Gone"]);
   });
 
+  it("names only the block that changed when it sits inside another", () => {
+    const holder = (inner: string) => `<section data-binbraco-block="row"><h2 data-binbraco-field="title">Row</h2>${inner}</section>`;
+    expect(kinds(holder(block("a", "New")), holder(block("a", "Old")))).toEqual(["changed: New"]);
+  });
+
   it("compares fields outside blocks and the page title", () => {
     const draft = page('<p data-binbraco-field="intro">New</p>', "<title>New</title>");
     const published = page('<p data-binbraco-field="intro">Old</p>', "<title>Old</title>");
