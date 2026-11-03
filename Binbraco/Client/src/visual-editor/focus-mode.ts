@@ -9,8 +9,12 @@ let treePosition: string | undefined;
 
 export type Side = "tree" | "form";
 
+/** The page gets the room by default: the form opens over it when something on it is clicked. */
+const HIDDEN_BY_DEFAULT: Record<Side, boolean> = { tree: false, form: true };
+
 export function loadHidden(side: Side) {
-  return localStorage.getItem(`${STORAGE_PREFIX}.${side}`) === "true";
+  const stored = localStorage.getItem(`${STORAGE_PREFIX}.${side}`);
+  return stored === null ? HIDDEN_BY_DEFAULT[side] : stored === "true";
 }
 
 export function saveHidden(side: Side, hidden: boolean) {
