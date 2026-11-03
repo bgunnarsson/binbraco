@@ -249,9 +249,10 @@ async function editEntry(entry: HTMLElement) {
 
 function consume<T extends UmbContextMinimal>(host: Element, token: UmbContextToken<T>) {
   return new Promise<T | undefined>((resolve) => {
+    // Destroying a consumer calls back again with undefined, so the context is settled first.
     const consumer = new UmbContextConsumer(host, token, (context) => {
-      consumer.destroy();
       resolve(context);
+      consumer.destroy();
     });
     consumer.hostConnected();
   });
