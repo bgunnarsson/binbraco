@@ -1,0 +1,4 @@
+.next/
+certificates/
+next-env.d.ts
+*.tsbuildinfo
