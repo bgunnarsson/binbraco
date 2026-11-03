@@ -4,13 +4,26 @@ const PSEUDO_ELEMENTS = [null, "::before", "::after"];
 
 export type MediaField = { blockKey?: string; alias: string; path: string };
 
+/**
+ * A URL as written and decoded, because an image optimiser's URL carries the media path encoded, as
+ * in `/_next/image?url=%2Fmedia%2F…`, while a path with a space in it is matched encoded.
+ */
+function bothForms(url: string) {
+  try {
+    return [url, decodeURIComponent(url)];
+  } catch {
+    return [url];
+  }
+}
+
 /** Everywhere an element can name an image: its attributes, the image it chose, and its applied backgrounds. */
 function imageSources(element: Element) {
   const view = element.ownerDocument.defaultView!;
   const backgrounds = PSEUDO_ELEMENTS.map((pseudo) => view.getComputedStyle(element, pseudo).backgroundImage);
-  const attributes = [...element.attributes].map((attribute) => attribute.value);
+  const attributes = [...element.attributes].flatMap((attribute) => bothForms(attribute.value));
+  const chosen = bothForms((element as HTMLImageElement).currentSrc ?? "");
 
-  return [...attributes, (element as HTMLImageElement).currentSrc ?? "", ...backgrounds].join(" ");
+  return [...attributes, ...chosen, ...backgrounds].join(" ");
 }
 
 /** A template's own marker wins, unless it is the field holding the blocks or sits outside this block. */

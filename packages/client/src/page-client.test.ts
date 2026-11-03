@@ -27,6 +27,11 @@ describe("media fields", () => {
     expect(document.querySelector("#lazy")?.getAttribute(MEDIA_ATTRIBUTE)).toBe("lazy");
   });
 
+  it("finds an image behind an optimiser's encoded URL", () => {
+    markMedia(render('<img id="optimised" src="/_next/image?url=%2Fmedia%2Fa%2Fone.jpg&w=640">'), [{ alias: "hero", path: "/media/a/one.jpg" }]);
+    expect(document.querySelector("#optimised")?.getAttribute(MEDIA_ATTRIBUTE)).toBe("hero");
+  });
+
   it("leaves a template's marker alone but looks inside the field holding the blocks", () => {
     markMedia(render(`
       <img data-binbraco-field="image" src="/media/a/one.jpg">
