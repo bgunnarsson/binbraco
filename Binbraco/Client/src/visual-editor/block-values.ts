@@ -1,4 +1,4 @@
-import type { TextChange } from "@binbraco/client";
+import type { FieldValue } from "@binbraco/client";
 import { UmbId } from "@umbraco-cms/backoffice/id";
 
 const LAYOUT_ALIAS = "Umbraco.BlockList";
@@ -129,25 +129,34 @@ export function setBlockField(value: BlockListValue, blockKey: string, alias: st
   };
 }
 
-/** The plain text values that differ between two snapshots, in blocks as well as on the document. */
-export function changedTexts(previous: ReadonlyArray<DocumentValue>, current: ReadonlyArray<DocumentValue>) {
-  const changes: Array<TextChange> = [];
+/** The values a pick accepts, on the document and in its top-level Block List blocks. */
+export function fieldValues(values: ReadonlyArray<DocumentValue>, pick: (value: unknown) => string | undefined) {
+  const found: Array<FieldValue> = [];
 
-  for (const { alias, value } of current) {
-    const before = previous.find((item) => item.alias === alias)?.value;
-    if (typeof value === "string" && typeof before === "string" && value !== before) {
-      changes.push({ alias, before, after: value });
-    } else if (isBlockList(value) && isBlockList(before)) {
+  for (const { alias, value } of values) {
+    const picked = pick(value);
+    if (picked !== undefined) {
+      found.push({ alias, value: picked });
+    } else if (isBlockList(value)) {
       for (const block of value.contentData) {
         for (const field of block.values ?? []) {
-          const fieldBefore = blockField(before, block.key, field.alias);
-          if (typeof field.value === "string" && typeof fieldBefore === "string" && field.value !== fieldBefore) {
-            changes.push({ blockKey: block.key, alias: field.alias, before: fieldBefore, after: field.value });
+          const fieldPicked = pick(field.value);
+          if (fieldPicked !== undefined) {
+            found.push({ blockKey: block.key, alias: field.alias, value: fieldPicked });
           }
         }
       }
     }
   }
 
-  return changes;
+  return found;
+}
+
+export function plainText(value: unknown) {
+  return typeof value === "string" ? value : undefined;
+}
+
+/** The blocks the page's toolbar can act on. */
+export function blockKeys(values: ReadonlyArray<DocumentValue>) {
+  return values.flatMap(({ value }) => (isBlockList(value) ? layoutOf(value).map((entry) => entry.contentKey) : []));
 }

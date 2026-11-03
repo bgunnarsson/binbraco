@@ -1,31 +1,4 @@
-import { Idiomorph } from "idiomorph";
-
 const TOOLBAR_GAP = 8;
-
-/**
- * Morphs the rendered page into the frame, which keeps scroll position and avoids a reload flash.
- * It waits while text is being edited, because a morph takes focus from it.
- */
-export async function refreshFrame(frame: HTMLIFrameElement, url: string, signal: AbortSignal) {
-  const html = await fetchPage(url, signal);
-  const page = frame.contentDocument;
-  if (page?.body && !page.querySelector("[contenteditable]")) {
-    page.dispatchEvent(new CustomEvent("binbraco:before-render"));
-    // The children, not the body: given a node, an innerHTML morph makes that node the only child.
-    Idiomorph.morph(page.body, [...html.body.childNodes], { morphStyle: "innerHTML" });
-    page.title = html.title;
-    page.dispatchEvent(new CustomEvent("binbraco:rendered"));
-  }
-}
-
-export async function fetchPage(url: string, signal: AbortSignal) {
-  const response = await fetch(url, { signal });
-  if (!response.ok) {
-    throw new Error(`Preview request failed with ${response.status}`);
-  }
-
-  return new DOMParser().parseFromString(await response.text(), "text/html");
-}
 
 type Box = { top: number; bottom: number; left: number; right: number };
 

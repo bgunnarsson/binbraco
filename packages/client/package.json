@@ -4,7 +4,8 @@
   "version": "0.0.0",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./razor": "./src/razor.ts"
   },
   "scripts": {
     "build": "tsc",
@@ -14,5 +15,8 @@
     "happy-dom": "^21.0.4",
     "typescript": "^5.9.3",
     "vitest": "^5.0.5"
+  },
+  "dependencies": {
+    "idiomorph": "^0.8.0"
   }
 }

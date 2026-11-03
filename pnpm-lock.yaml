@@ -13,9 +13,6 @@ importers:
       '@binbraco/client':
         specifier: workspace:*
         version: link:../../packages/client
-      idiomorph:
-        specifier: ^0.8.0
-        version: 0.8.0
     devDependencies:
       '@hey-api/openapi-ts':
         specifier: ^0.99.0
@@ -46,6 +43,10 @@ importers:
         version: 5.0.5(@types/node@26.6.6)(happy-dom@21.0.4)(vite@7.3.7(@types/node@26.6.6)(jiti@2.7.0))
 
   packages/client:
+    dependencies:
+      idiomorph:
+        specifier: ^0.8.0
+        version: 0.8.0
     devDependencies:
       happy-dom:
         specifier: ^21.0.4

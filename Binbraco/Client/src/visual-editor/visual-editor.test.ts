@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from "vitest";
-import { blockField, blockProperty, changedTexts, duplicateBlock, editableMarkup, findBlock, moveBlock, removeBlock, setBlockField, type BlockListValue } from "./block-values.js";
+import { blockField, blockKeys, blockProperty, duplicateBlock, editableMarkup, fieldValues, findBlock, moveBlock, plainText, removeBlock, setBlockField, type BlockListValue } from "./block-values.js";
 import { editDictionaryItem, type DictionaryEditSteps } from "./dictionary-edit.js";
 import { EditHistory } from "./edit-history.js";
 import { addBlockAfter, addBlockBefore, showBlock, tabMark } from "./form-navigation.js";
@@ -61,18 +61,24 @@ describe("block values", () => {
   });
 });
 
-describe("changed texts", () => {
-  it("finds text changes on the document and in blocks", () => {
-    const previous = [{ alias: "title", value: "Old" }, { alias: "blocks", value: blocks() }];
-    const current = [{ alias: "title", value: "New" }, { alias: "blocks", value: setBlockField(blocks(), "b", "heading", "Three") }];
-    expect(changedTexts(previous, current)).toEqual([
-      { alias: "title", before: "Old", after: "New" },
-      { blockKey: "b", alias: "heading", before: "Two", after: "Three" },
+describe("texts pushed to the page", () => {
+  it("lists texts on the document and in blocks", () => {
+    const values = [{ alias: "title", value: "Home" }, { alias: "blocks", value: setBlockField(blocks(), "b", "heading", "Three") }];
+    expect(fieldValues(values, plainText)).toEqual([
+      { alias: "title", value: "Home" },
+      { blockKey: "a", alias: "heading", value: "One" },
+      { blockKey: "b", alias: "heading", value: "Three" },
     ]);
   });
 
   it("ignores values that are not text", () => {
-    expect(changedTexts([{ alias: "count", value: 1 }], [{ alias: "count", value: 2 }])).toEqual([]);
+    expect(fieldValues([{ alias: "count", value: 1 }], plainText)).toEqual([]);
+  });
+
+  it("lists rich text that is safe to edit on the page, and every block the toolbar can act on", () => {
+    const values = [{ alias: "body", value: { markup: "<p>Text</p>" } }, { alias: "blocks", value: blocks() }];
+    expect(fieldValues(values, editableMarkup)).toEqual([{ alias: "body", value: "<p>Text</p>" }]);
+    expect(blockKeys(values)).toEqual(["a", "b"]);
   });
 });
 

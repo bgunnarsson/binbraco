@@ -10,12 +10,12 @@ import {
 } from "./attributes.js";
 import { findIdentified } from "./element-ids.js";
 import type { PageChange } from "./page-changes.js";
+import type { BlockAction, FrameTarget } from "./protocol.js";
 
 const BLOCK_TOOLS = `[${TOOLBAR_ATTRIBUTE}], [${ADD_ATTRIBUTE}]`;
+const TEXT_NODE = 3;
 
-export type FrameTarget = { blockKey?: string; alias?: string };
 export type TextChange = { blockKey?: string; alias: string; before: string; after: string };
-export type BlockAction = "up" | "down" | "duplicate" | "add-above" | "add-below" | "remove";
 
 export type FrameHandlers = {
   onSelect(target: FrameTarget): void;
@@ -33,7 +33,6 @@ export type FrameHandlers = {
   onBlockAction(action: BlockAction, blockKey: string): void;
   onUndo(): void;
   onRedo(): void;
-  onResize(): void;
 };
 
 const BLOCK_BUTTONS: Array<{ action: BlockAction; label: string; icon: string }> = [
@@ -221,18 +220,54 @@ function createToolbar(page: Document, handlers: FrameHandlers) {
   page.defaultView!.addEventListener("resize", place);
 }
 
-function editInPlace(element: HTMLElement, stored: string, target: FrameTarget, handlers: FrameHandlers) {
-  const original = element.textContent ?? "";
-  if (original !== stored) {
-    element.textContent = stored;
+/**
+ * The element's text, when it is all one Text node. Anything more may be a framework's own nodes,
+ * which it keeps and would stop updating, or throw on, if they were replaced. `nodeType` rather than
+ * `instanceof`, because this may run in another window's realm.
+ */
+function onlyText(element: Element) {
+  const [node, ...rest] = element.childNodes;
+  return node?.nodeType === TEXT_NODE && rest.length === 0 ? (node as Text) : undefined;
+}
+
+type Written = { rendered: string; stored: string; written: string };
+
+/**
+ * What the page had rendered into each Text node changed here. A framework skips a render whose
+ * value has not changed, so when the stored value returns to the one it rendered, the rendered text
+ * has to be written back by hand. A node the page has rendered over since is remembered afresh.
+ */
+const written = new WeakMap<Text, Written>();
+
+function remember(node: Text, stored: string) {
+  const known = written.get(node);
+  if (known && known.written === node.nodeValue) {
+    return known;
+  }
+
+  const fresh = { rendered: node.nodeValue ?? "", stored, written: node.nodeValue ?? "" };
+  written.set(node, fresh);
+  return fresh;
+}
+
+function write(node: Text, entry: Written, value: string) {
+  entry.written = value;
+  node.nodeValue = value;
+}
+
+function editInPlace(element: HTMLElement, node: Text, stored: string, target: FrameTarget, handlers: FrameHandlers) {
+  const entry = remember(node, stored);
+  if (node.nodeValue !== stored) {
+    write(node, entry, stored);
   }
 
   const onInput = () => handlers.onTextInput(target, element.textContent ?? "");
   const onKeydown = (event: KeyboardEvent) => {
     event.stopPropagation();
     if (event.key === "Escape") {
-      element.textContent = stored;
-      onInput();
+      write(node, entry, entry.rendered);
+      element.replaceChildren(node);
+      handlers.onTextInput(target, stored);
       element.blur();
     } else if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
@@ -240,11 +275,14 @@ function editInPlace(element: HTMLElement, stored: string, target: FrameTarget, 
     }
   };
 
+  // Typing may replace the node, as select-all and Delete does, so the original goes back holding the result.
   element.addEventListener("input", onInput);
   element.addEventListener("keydown", onKeydown);
   element.addEventListener(
     "blur",
     () => {
+      write(node, entry, element.textContent ?? "");
+      element.replaceChildren(node);
       element.removeAttribute("contenteditable");
       element.removeEventListener("input", onInput);
       element.removeEventListener("keydown", onKeydown);
@@ -295,8 +333,9 @@ export function connectFrame(page: Document, handlers: FrameHandlers) {
       const stored = handlers.storedText(target);
       const markup = handlers.storedMarkup(target);
       const field = element.closest<HTMLElement>(`[${FIELD_ATTRIBUTE}]`);
-      if (stored !== undefined && field?.textContent?.trim() === stored.trim()) {
-        editInPlace(field, stored, target, handlers);
+      const node = field ? onlyText(field) : undefined;
+      if (stored !== undefined && field && node?.nodeValue?.trim() === stored.trim()) {
+        editInPlace(field, node, stored, target, handlers);
       } else if (markup !== undefined && field) {
         handlers.onRichText(target, field, markup);
       } else {
@@ -305,8 +344,6 @@ export function connectFrame(page: Document, handlers: FrameHandlers) {
     },
     { capture: true },
   );
-
-  page.defaultView?.addEventListener("resize", () => handlers.onResize());
 
   page.addEventListener("keydown", (event) => {
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
@@ -332,14 +369,25 @@ function findTarget(element: Element): FrameTarget {
   };
 }
 
-/** Shows a typed value straight away, where the page shows it as stored, ahead of the next render. */
+/**
+ * Shows a typed value straight away, where the page shows it as stored, ahead of the next render.
+ * Only the Text node's value changes, so a framework still owns the node it rendered.
+ */
 export function patchText(page: Document, changes: Array<TextChange>) {
   for (const { blockKey, alias, before, after } of changes) {
     const scope = blockKey ? `[${BLOCK_ATTRIBUTE}="${blockKey}"] ` : "";
     for (const element of page.querySelectorAll(`${scope}[${FIELD_ATTRIBUTE}="${alias}"]`)) {
       const inScope = blockKey || !element.closest(`[${BLOCK_ATTRIBUTE}]`);
-      if (inScope && !element.children.length && !element.hasAttribute("contenteditable") && element.textContent?.trim() === before.trim()) {
-        element.textContent = after;
+      const node = onlyText(element);
+      if (!inScope || !node || element.hasAttribute("contenteditable")) {
+        continue;
+      }
+
+      const known = written.get(node);
+      if (known?.written === node.nodeValue && known.stored === after) {
+        write(node, known, known.rendered);
+      } else if (node.nodeValue?.trim() === before.trim()) {
+        write(node, remember(node, before), after);
       }
     }
   }

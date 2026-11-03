@@ -1,17 +1,16 @@
 import {
-  checkPage,
-  clearChanges,
-  clearMedia,
-  comparePages,
-  connectFrame,
-  markChanges,
-  markMedia,
-  patchText,
-  showElement,
+  envelope,
+  findIdentified,
+  PROTOCOL_VERSION,
+  receive,
+  type BackofficeMessage,
   type BlockAction,
+  type Capability,
+  type EditorState,
   type FrameTarget,
   type PageChange,
   type PageIssue,
+  type PageMessage,
 } from "@binbraco/client";
 import { css, customElement, html, nothing, state, svg } from "@umbraco-cms/backoffice/external/lit";
 import { firstValueFrom } from "@umbraco-cms/backoffice/external/rxjs";
@@ -27,13 +26,15 @@ import { UmbTiptapRteContext, type Editor } from "@umbraco-cms/backoffice/tiptap
 import { postVisualEditorSessions } from "../api/sdk.gen.js";
 import {
   blockField,
+  blockKeys,
   blockProperty,
-  changedTexts,
   duplicateBlock,
   editableMarkup,
+  fieldValues,
   findBlock,
   isRichText,
   moveBlock,
+  plainText,
   removeBlock,
   setBlockField,
   type BlockListValue,
@@ -44,9 +45,10 @@ import { loadHidden, saveHidden, setTreeHidden, type Side } from "./focus-mode.j
 import { addBlockAfter, addBlockBefore, openBlock, revealField, showBlock, showField } from "./form-navigation.js";
 import { mediaReferences } from "./media-fields.js";
 import { createRichTextEditor, findBlockDataType, loadRichTextConfiguration, type RichTextConfiguration } from "./rich-text-editor.js";
-import { fetchPage, placeToolbar, refreshFrame } from "./preview-frame.js";
+import { placeToolbar } from "./preview-frame.js";
 
 const REFRESH_DELAY = 250;
+const PAGE_CLIENT_URL = "/App_Plugins/Binbraco/page-client.js";
 const CONTENT_EDITOR_VIEW = "Umb.WorkspaceView.Document.Edit";
 
 const DEVICES = [
@@ -95,6 +97,9 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
   #name = "";
   #refreshTimer?: number;
   #refreshAbort?: AbortController;
+  #connected = false;
+  #renderSeq = 0;
+  #pendingRender?: string;
   #history = new EditHistory<Array<DocumentValue>>();
   #restoring = false;
   #publishedUrl?: string | null;
@@ -115,6 +120,7 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
   @state() private _canUndo = false;
   @state() private _canRedo = false;
   @state() private _richText?: RichTextEdit;
+  @state() private _capabilities: Array<Capability> = [];
 
   constructor() {
     super();
@@ -130,9 +136,8 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
     this.consumeContext(UMB_DOCUMENT_WORKSPACE_CONTEXT, (workspace) => {
       this.#workspace = workspace;
       this.observe(workspace?.values, (values) => {
-        const previous = this.#visibleValues();
         this.#values = values ?? [];
-        this.#patchFrame(previous);
+        this.#pushState();
         this.#scheduleRefresh();
       }, "values");
     });
@@ -144,6 +149,7 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
     super.connectedCallback();
     this.#loadForm();
     this.#applySides();
+    window.addEventListener("message", this.#onMessage);
   }
 
   override disconnectedCallback() {
@@ -151,6 +157,7 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
     setTreeHidden(false);
     this.#destroyForm();
     this.#endRichText();
+    window.removeEventListener("message", this.#onMessage);
     window.clearTimeout(this.#refreshTimer);
     this.#refreshAbort?.abort();
   }
@@ -169,13 +176,6 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
   #destroyForm() {
     (this._form as (HTMLElement & { destroy?(): void }) | undefined)?.destroy?.();
     this._form = undefined;
-  }
-
-  #patchFrame(previous: Array<DocumentValue>) {
-    const page = this.#frame()?.contentDocument;
-    if (page) {
-      patchText(page, changedTexts(previous, this.#visibleValues()));
-    }
   }
 
   #scheduleRefresh() {
@@ -231,6 +231,17 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
     return this.shadowRoot?.querySelector("iframe") ?? undefined;
   }
 
+  /** A Razor page is on this origin; a headless frontend is on its own. */
+  #frameOrigin() {
+    return new URL(this._frameUrl!, location.href).origin;
+  }
+
+  #post(message: BackofficeMessage) {
+    if (this.#connected) {
+      this.#frame()?.contentWindow?.postMessage(envelope(message), this.#frameOrigin());
+    }
+  }
+
   #isReadOnly() {
     return this.#workspace?.readOnlyGuard.getIsPermittedForVariant(this.#variantId) ?? true;
   }
@@ -255,9 +266,42 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
     return found ? blockField(found.value, blockKey!, alias) : values.find((item) => item.alias === alias)?.value;
   }
 
-  #storedText(target: FrameTarget) {
-    const value = this.#storedValue(target);
-    return typeof value === "string" ? value : undefined;
+  /** What the page may edit, so it can answer hovers and clicks without asking. */
+  #editorState(): EditorState {
+    const values = this.#visibleValues();
+    const media = mediaReferences(values).flatMap(({ blockKey, alias, mediaKey }) => {
+      const path = this.#mediaPaths.get(mediaKey);
+      return path ? [{ blockKey, alias, path }] : [];
+    });
+
+    if (this.#isReadOnly()) {
+      return { texts: [], markup: [], blocks: [], media };
+    }
+
+    return {
+      texts: fieldValues(values, plainText),
+      markup: this._capabilities.includes("rich-text") ? fieldValues(values, editableMarkup) : [],
+      blocks: blockKeys(values),
+      media,
+    };
+  }
+
+  /** Sent straight away, and again once the paths of newly picked media are known. */
+  async #pushState() {
+    this.#post({ type: "state", state: this.#editorState() });
+
+    const unknown = mediaReferences(this.#visibleValues()).map(({ mediaKey }) => mediaKey).filter((mediaKey) => !this.#mediaPaths.has(mediaKey));
+    if (unknown.length === 0) {
+      return;
+    }
+
+    const { data } = await this.#mediaUrls.requestItems([...new Set(unknown)]);
+    for (const { unique, url } of data ?? []) {
+      if (url) {
+        this.#mediaPaths.set(unique, new URL(url, location.origin).pathname);
+      }
+    }
+    this.#post({ type: "state", state: this.#editorState() });
   }
 
   #setText(target: FrameTarget, text: string) {
@@ -316,53 +360,17 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
     this._canRedo = this.#history.canRedo;
   }
 
-  async #inspect(signal?: AbortSignal) {
-    const page = this.#frame()?.contentDocument;
-    if (!page?.body) {
-      return;
-    }
-
-    this._issues = checkPage(page);
-    clearMedia(page);
-    await this.#compare(page, signal);
-    await this.#markMedia(page);
+  /** The page runs its own checks, and compares itself with the published page while Changes is open. */
+  #inspect() {
+    this.#post({ type: "inspect", publishedUrl: this._panel === "changes" ? (this.#publishedUrl ?? null) : null });
   }
 
-  /** Runs without media markers, because only the draft has them and they would read as changes. */
-  async #compare(page: Document, signal?: AbortSignal) {
-    if (this._panel !== "changes") {
-      clearChanges(page);
-      return;
+  #render(url: string) {
+    if (this.#connected) {
+      this.#post({ type: "render", seq: ++this.#renderSeq, url });
+    } else {
+      this.#pendingRender = url;
     }
-
-    if (!this.#publishedUrl) {
-      this._changes = [];
-      return;
-    }
-
-    clearChanges(page);
-    const published = await fetchPage(this.#publishedUrl, signal ?? new AbortController().signal);
-    this._changes = comparePages(page, published);
-    markChanges(page, this._changes);
-  }
-
-  async #markMedia(page: Document) {
-    const references = mediaReferences(this.#visibleValues());
-    const unknown = references.map(({ mediaKey }) => mediaKey).filter((mediaKey) => !this.#mediaPaths.has(mediaKey));
-
-    if (unknown.length > 0) {
-      const { data } = await this.#mediaUrls.requestItems([...new Set(unknown)]);
-      for (const { unique, url } of data ?? []) {
-        if (url) {
-          this.#mediaPaths.set(unique, new URL(url, location.origin).pathname);
-        }
-      }
-    }
-
-    markMedia(page, references.flatMap(({ blockKey, alias, mediaKey }) => {
-      const path = this.#mediaPaths.get(mediaKey);
-      return path ? [{ blockKey, alias, path }] : [];
-    }));
   }
 
   #togglePanel(panel: Panel) {
@@ -405,12 +413,11 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
 
       this.#publishedUrl = data.publishedUrl;
       if (this._frameUrl) {
-        await refreshFrame(this.#frame()!, data.url, abort.signal);
-        await this.#inspect(abort.signal);
+        this.#render(data.url);
       } else {
         this._frameUrl = data.url;
+        this._message = undefined;
       }
-      this._message = undefined;
     } catch (error) {
       if (abort.signal.aborted) {
         return;
@@ -423,32 +430,100 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
     }
   }
 
+  /** A Razor page is served from here, so the page client goes in from here and templates need nothing added. */
   #onFrameLoad(event: Event) {
     const page = (event.target as HTMLIFrameElement).contentDocument;
-    if (page) {
-      connectFrame(page, {
-        onSelect: (target) => this.#selectTarget(target),
-        onRichText: (target, element, markup) => this.#editRichText(target, element, markup),
-        onOutsideClick: () => {
-          this.#endRichText();
-          this.#setFormFloating(false);
-        },
-        onDictionary: (key) => this.#editDictionary(key),
-        storedText: (target) => this.#storedText(target),
-        storedMarkup: (target) => editableMarkup(this.#storedValue(target)),
-        onTextInput: (target, text) => this.#setText(target, text),
-        onTextEditEnd: () => this.#scheduleRefresh(),
-        canEditBlock: (blockKey) => !this.#isReadOnly() && !!findBlock(this.#visibleValues(), blockKey),
-        onBlockAction: (action, blockKey) => this.#runBlockAction(action, blockKey),
-        onUndo: () => this.#restore(this.#history.undo()),
-        onRedo: () => this.#restore(this.#history.redo()),
-        onResize: () => {
-          const page = this.#frame()?.contentDocument;
-          if (page?.body) {
-            this.#markMedia(page);
-          }
-        },
-      });
+    if (page && this.#frameOrigin() === location.origin) {
+      const script = page.createElement("script");
+      script.type = "module";
+      script.src = PAGE_CLIENT_URL;
+      page.head.append(script);
+    }
+  }
+
+  #onMessage = (event: MessageEvent) => {
+    const frame = this.#frame();
+    const message = frame && receive<PageMessage>(event, frame.contentWindow, this.#frameOrigin());
+    if (!message) {
+      return;
+    }
+
+    if (message.binbraco !== PROTOCOL_VERSION) {
+      if (message.type === "hello") {
+        this._message = `The page speaks version ${message.binbraco} of the editor protocol, and this backoffice version ${PROTOCOL_VERSION}.`;
+      }
+      return;
+    }
+
+    this.#handle(message);
+  };
+
+  #handle(message: PageMessage) {
+    const editable = !this.#isReadOnly();
+
+    switch (message.type) {
+      case "hello":
+        this.#connect(message.capabilities);
+        break;
+      case "select":
+        this.#selectTarget(message.target);
+        break;
+      case "dictionary":
+        if (this._capabilities.includes("dictionary")) {
+          this.#editDictionary(message.key);
+        }
+        break;
+      case "rich-text":
+        this.#openRichText(message.target, message.elementId);
+        break;
+      case "outside-click":
+        this.#endRichText();
+        this.#setFormFloating(false);
+        break;
+      case "text-input":
+        if (editable) {
+          this.#setText(message.target, message.text);
+        }
+        break;
+      case "text-edit-end":
+        this.#scheduleRefresh();
+        break;
+      case "block-action":
+        if (editable) {
+          this.#runBlockAction(message.action, message.blockKey);
+        }
+        break;
+      case "undo":
+        this.#restore(this.#history.undo());
+        break;
+      case "redo":
+        this.#restore(this.#history.redo());
+        break;
+      case "rendered":
+        if (message.seq === this.#renderSeq) {
+          this._message = message.ok ? undefined : "The preview could not be rendered.";
+          this.#inspect();
+        }
+        break;
+      case "inspected":
+        this._issues = message.issues;
+        if (message.changes) {
+          this._changes = message.changes;
+        } else {
+          this._message = "The published page could not be loaded to compare with.";
+        }
+        break;
+    }
+  }
+
+  /** The page has started, or started again after loading anew; it gets everything it has missed. */
+  #connect(capabilities: Array<Capability>) {
+    this.#connected = true;
+    this._capabilities = capabilities;
+    this.#post({ type: "connected", state: this.#editorState() });
+    if (this.#pendingRender) {
+      this.#render(this.#pendingRender);
+      this.#pendingRender = undefined;
     }
     this.#inspect();
   }
@@ -483,6 +558,23 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
       : (await this.#workspace?.structure.getPropertyStructureByAlias(alias!))?.dataType.unique;
 
     return dataType ? loadRichTextConfiguration(this, dataType) : undefined;
+  }
+
+  /**
+   * Reaches into the page, so only a page with "rich-text" asks: Tiptap and the backoffice's
+   * extensions run in this window, on the page's own element.
+   */
+  #openRichText(target: FrameTarget, elementId: string) {
+    const element = this._capabilities.includes("rich-text") && !this.#isReadOnly()
+      ? findIdentified(this.#frame()!.contentDocument!, elementId) as HTMLElement | undefined
+      : undefined;
+    const markup = editableMarkup(this.#storedValue(target));
+    if (element && markup !== undefined) {
+      this.#editRichText(target, element, markup);
+    } else {
+      element?.removeAttribute("contenteditable");
+      this.#selectTarget(target);
+    }
   }
 
   /**
@@ -589,9 +681,8 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
   }
 
   #showElement(elementId?: string) {
-    const page = this.#frame()?.contentDocument;
-    if (page && elementId) {
-      showElement(page, elementId);
+    if (elementId) {
+      this.#post({ type: "show", elementId });
     }
   }
 
@@ -651,12 +742,14 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
             `)}
           </div>
           <div class="toolbar-group">
-            <uui-button
-              look=${this._panel === "changes" ? "primary" : "default"}
-              label="Changes"
-              @click=${() => this.#togglePanel("changes")}>
-              Changes${this._panel === "changes" ? ` (${this._changes.length})` : ""}
-            </uui-button>
+            ${this._capabilities.includes("changes")
+              ? html`<uui-button
+                  look=${this._panel === "changes" ? "primary" : "default"}
+                  label="Changes"
+                  @click=${() => this.#togglePanel("changes")}>
+                  Changes${this._panel === "changes" ? ` (${this._changes.length})` : ""}
+                </uui-button>`
+              : nothing}
             <uui-button
               look=${this._panel === "check" ? "primary" : "default"}
               label="Page check, ${this._issues.length} issues"
