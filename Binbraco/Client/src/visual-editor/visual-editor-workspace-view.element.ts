@@ -47,6 +47,7 @@ import { addBlockAfter, addBlockBefore, openBlock, revealField, showBlock, showF
 import { mediaReferences } from "./media-fields.js";
 import { createRichTextEditor, findBlockDataType, loadRichTextConfiguration, type RichTextConfiguration } from "./rich-text-editor.js";
 import { placeToolbar } from "./preview-frame.js";
+import { RenderQueue, type Render } from "./render-queue.js";
 
 const REFRESH_DELAY = 250;
 const PAGE_CLIENT_URL = "/App_Plugins/Binbraco/page-client.js";
@@ -100,8 +101,7 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
   #refreshAbort?: AbortController;
   #connected = false;
   #frameOrigin = location.origin;
-  #renderSeq = 0;
-  #pendingRender?: string;
+  #renders = new RenderQueue();
   #history = new EditHistory<Array<DocumentValue>>();
   #restoring = false;
   #publishedUrl?: string | null;
@@ -363,10 +363,12 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
   }
 
   #render(url: string) {
-    if (this.#connected) {
-      this.#post({ type: "render", seq: ++this.#renderSeq, url });
-    } else {
-      this.#pendingRender = url;
+    this.#sendRender(this.#renders.request(url));
+  }
+
+  #sendRender(render?: Render) {
+    if (render) {
+      this.#post({ type: "render", ...render });
     }
   }
 
@@ -507,9 +509,10 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
         this.#restore(this.#history.redo());
         break;
       case "rendered":
-        if (message.seq === this.#renderSeq) {
+        if (this.#renders.rendered(message.seq)) {
           this._message = message.ok ? undefined : "The preview could not be rendered.";
           this.#inspect();
+          this.#sendRender(this.#renders.next());
         }
         break;
       case "inspected":
@@ -523,15 +526,18 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
     }
   }
 
-  /** The page has started, or started again after loading anew; it gets everything it has missed. */
+  /**
+   * The page has started, or started again after loading anew; it gets everything it has missed. A
+   * page that reloads to render has rendered by the time it says hello again.
+   */
   #connect(capabilities: Array<Capability>) {
     this.#connected = true;
     this._capabilities = capabilities;
-    this.#post({ type: "connected", state: this.#editorState() });
-    if (this.#pendingRender) {
-      this.#render(this.#pendingRender);
-      this.#pendingRender = undefined;
+    if (this.#renders.connect(capabilities.includes("reload"))) {
+      this._message = undefined;
     }
+    this.#post({ type: "connected", state: this.#editorState() });
+    this.#sendRender(this.#renders.next());
     this.#inspect();
   }
 

@@ -89,9 +89,32 @@ export function connect<T>(options: PreviewOptions): Preview<T> | undefined {
 export type RenderedOptions = {
   /** From the grant the server read with `readPreview`, passed down to the page. */
   backofficeOrigin: string;
-  /** Renders the page again from the server, such as `router.refresh()`, settling once the new draft shows. */
-  render(signal: AbortSignal): Promise<void>;
+  /**
+   * Renders the page again from the server, such as `router.refresh()`, settling once the new draft
+   * shows. Without it the page reloads and keeps its scroll position, for a site with no client-side
+   * refresh, such as Astro's.
+   */
+  render?(signal: AbortSignal): Promise<void>;
 };
+
+/** Where a reloading page leaves its scroll position. Session storage is the frame's own. */
+const SCROLL_KEY = "binbraco-scroll";
+
+/** Never settles: the document that would report back is gone, and the reloaded one says hello instead. */
+function reload(view: Window) {
+  view.sessionStorage.setItem(SCROLL_KEY, JSON.stringify({ path: view.location.pathname, x: view.scrollX, y: view.scrollY }));
+  view.location.reload();
+  return new Promise<void>(() => {});
+}
+
+function restoreScroll(view: Window) {
+  const saved = view.sessionStorage.getItem(SCROLL_KEY);
+  view.sessionStorage.removeItem(SCROLL_KEY);
+  const { path, x, y } = saved ? JSON.parse(saved) : {};
+  if (path === view.location.pathname) {
+    view.scrollTo(x, y);
+  }
+}
 
 let rendered = false;
 
@@ -106,13 +129,18 @@ export function connectRendered({ backofficeOrigin, render }: RenderedOptions) {
   }
 
   rendered = true;
+  const view = document.defaultView!;
+  if (!render) {
+    restoreScroll(view);
+  }
+
   connectPage(document, {
-    backoffice: { window: parent, origin: backofficeOrigin },
-    capabilities: [],
+    backoffice: { window: view.parent, origin: backofficeOrigin },
+    capabilities: render ? [] : ["reload"],
     render: async (_url, signal) => {
       // Rendering replaces elements, so it waits while text is being edited; the edit's end asks again.
       if (!document.querySelector("[contenteditable]")) {
-        await render(signal);
+        await (render ? render(signal) : reload(view));
       }
     },
   });

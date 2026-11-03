@@ -135,3 +135,53 @@ describe("a headless page in the Visual tab", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 });
+
+describe("a server-rendered page in the Visual tab", () => {
+  afterEach(async () => {
+    vi.unstubAllGlobals();
+    await Promise.all(windows.splice(0).map((window) => window.happyDOM.close()));
+  });
+
+  it("renders through the app, and reports it rendered once the new draft shows", async () => {
+    const { sent, deliver, connectRendered } = await open("/");
+    let shown: () => void = () => {};
+    const render = vi.fn(() => new Promise<void>((resolve) => (shown = resolve)));
+    connectRendered({ backofficeOrigin: BACKOFFICE, render });
+    expect(sent()).toEqual([{ type: "hello", capabilities: [], binbraco: 1 }]);
+
+    deliver({ type: "render", seq: 1, url: "https://site.test/" });
+    await vi.waitFor(() => expect(render).toHaveBeenCalledOnce());
+    shown();
+    await vi.waitFor(() => expect(sent()).toContainEqual({ type: "rendered", seq: 1, ok: true, binbraco: 1 }));
+  });
+
+  it("without a render, reloads and comes back where it was scrolled to, greeting the backoffice again instead", async () => {
+    const { window, sent, deliver, connectRendered } = await open("/about/");
+    const reload = vi.spyOn(window.location, "reload").mockImplementation(() => {});
+    connectRendered({ backofficeOrigin: BACKOFFICE });
+    expect(sent()).toEqual([{ type: "hello", capabilities: ["reload"], binbraco: 1 }]);
+    window.scrollTo(0, 640);
+
+    deliver({ type: "render", seq: 1, url: "https://site.test/about/" });
+    await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce());
+    expect(sent().map((message) => message.type)).toEqual(["hello"]);
+
+    window.scrollTo(0, 0);
+    vi.resetModules();
+    const reloaded = await import("./headless.js");
+    reloaded.connectRendered({ backofficeOrigin: BACKOFFICE });
+    expect(window.scrollY).toBe(640);
+    expect(window.sessionStorage.length).toBe(0);
+  });
+
+  it("does not reload while text is edited in place", async () => {
+    const { window, sent, deliver, connectRendered } = await open("/");
+    const reload = vi.spyOn(window.location, "reload").mockImplementation(() => {});
+    connectRendered({ backofficeOrigin: BACKOFFICE });
+    window.document.body.innerHTML = '<h1 contenteditable="plaintext-only">Typing</h1>';
+
+    deliver({ type: "render", seq: 1, url: "https://site.test/" });
+    await vi.waitFor(() => expect(sent()).toContainEqual({ type: "rendered", seq: 1, ok: true, binbraco: 1 }));
+    expect(reload).not.toHaveBeenCalled();
+  });
+});

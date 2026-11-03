@@ -67,7 +67,8 @@ points at an element by its `data-binbraco-id`.
 4. The backoffice sends `inspect`.
 
 A page that loads again, such as after a frame reload, sends `hello` again and gets everything
-afresh. Until the first `hello` the backoffice sends nothing.
+afresh. Until the first `hello` the backoffice sends nothing. For a page with `reload`, that `hello`
+also completes the render it reloaded for (see Rendering).
 
 ### Capabilities
 
@@ -79,6 +80,10 @@ rest.
 | `rich-text` | Yes | No | Rich text opens the form. The backoffice pushes no `markup` |
 | `dictionary` | Yes | No | Dictionary clicks are ignored; the Delivery API does not serve dictionary items |
 | `changes` | Yes | Not yet (phase 6) | The Changes button is hidden |
+| `reload` | No | When the page renders by reloading, as Astro's does | Renders are answered with `rendered` |
+
+`reload` is not a feature but a way of rendering: the page reloads itself on `render`, so the
+document that got it cannot answer. See Rendering.
 
 Every page selects targets, shows the block toolbar, edits plain text in place, sends undo and redo,
 runs Page Check and finds images.
@@ -157,10 +162,33 @@ The backoffice ignores a `rendered` whose `seq` is not the latest it sent. For t
 or clears its error and sends `inspect`.
 
 Razor fetches `url` and morphs the body's children in with Idiomorph, then copies the title. A
-headless page ignores `url`: it reads the draft again through the preview API with the credential it
-holds, hands it to the app, and reports `rendered` once the app says it shows it. In React that is
-after the provider's state has committed. If text is being edited in place when the draft arrives,
-the draft is dropped and `rendered` still sent, as on Razor.
+headless page ignores `url`. A browser-rendered page reads the draft again through the preview API
+with the credential it holds, hands it to the app, and reports `rendered` once the app says it shows
+it. In React that is after the provider's state has committed. If text is being edited in place when
+the draft arrives, the draft is dropped and `rendered` still sent, as on Razor. A server-rendered
+page asks its server to render again, as Next's `router.refresh()` does, or reloads.
+
+### A page that reloads
+
+A server-rendered page with no client-side refresh, such as Astro's, renders by reloading itself and
+says so with the `reload` capability. The document that got `render` is gone before it could answer,
+and anything posted to the frame while it reloads is lost, so for such a page:
+
+- The backoffice keeps one render in flight. A render asked for meanwhile waits, and only the latest
+  waiting one is sent.
+- The reloaded page's `hello` completes the render in flight, as `rendered` with `ok: true` would.
+  The backoffice replies `connected` with the current state, sends the waiting render if there is
+  one, and sends `inspect`.
+- While text is edited in place the page does not reload and answers `rendered` as usual, which
+  also lets the waiting render go.
+
+The reloaded page was rendered from the draft at least as new as the render it reloaded for, because
+the backoffice sends `render` only after posting the session. The page keeps its scroll position
+across the reload in its own session storage, which a cross-origin frame has partitioned.
+`connectRendered` from `@binbraco/client` does all of this when it is given no `render`.
+
+A page without `reload` that sends `hello` again gets `connected` and `inspect`, and its renders are
+not held back.
 
 ## Text
 

@@ -7,9 +7,10 @@ export const PROTOCOL_VERSION = 1;
 
 /**
  * What a page can do beyond the basics every page has. Rich text needs the backoffice to reach the
- * page's DOM, dictionary items are only marked by Razor, and Changes compares fetched HTML.
+ * page's DOM, dictionary items are only marked by Razor, and Changes compares fetched HTML. A page
+ * with "reload" renders by reloading, so its next `hello` stands for `rendered`.
  */
-export type Capability = "rich-text" | "dictionary" | "changes";
+export type Capability = "rich-text" | "dictionary" | "changes" | "reload";
 
 export type FrameTarget = { blockKey?: string; alias?: string };
 export type FieldValue = { blockKey?: string; alias: string; value: string };

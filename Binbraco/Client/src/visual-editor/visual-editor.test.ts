@@ -6,6 +6,7 @@ import { EditHistory } from "./edit-history.js";
 import { addBlockAfter, addBlockBefore, showBlock, tabMark } from "./form-navigation.js";
 import { mediaReferences } from "./media-fields.js";
 import { placeToolbar } from "./preview-frame.js";
+import { RenderQueue } from "./render-queue.js";
 
 vi.mock("@umbraco-cms/backoffice/id", () => {
   let id = 0;
@@ -107,6 +108,49 @@ describe("edit history", () => {
     expect(history.redo()).toEqual([2]);
     history.record([4]);
     expect(history.canRedo).toBe(false);
+  });
+});
+
+describe("renders sent to the page", () => {
+  it("waits for the page's hello, then sends the latest render asked for", () => {
+    const renders = new RenderQueue();
+    expect(renders.request("/a")).toBeUndefined();
+    expect(renders.request("/b")).toBeUndefined();
+    expect(renders.connect(false)).toBe(false);
+    expect(renders.next()).toEqual({ seq: 1, url: "/b" });
+    expect(renders.next()).toBeUndefined();
+  });
+
+  it("sends a page that renders in place every render, and counts only the latest", () => {
+    const renders = new RenderQueue();
+    renders.connect(false);
+    expect(renders.request("/")).toEqual({ seq: 1, url: "/" });
+    expect(renders.request("/")).toEqual({ seq: 2, url: "/" });
+    expect(renders.rendered(1)).toBe(false);
+    expect(renders.rendered(2)).toBe(true);
+  });
+
+  it("sends a page that reloads one render at a time, completed by its next hello", () => {
+    const renders = new RenderQueue();
+    expect(renders.connect(true)).toBe(false);
+    expect(renders.request("/")).toEqual({ seq: 1, url: "/" });
+    expect(renders.request("/")).toBeUndefined();
+    expect(renders.request("/")).toBeUndefined();
+
+    expect(renders.connect(true)).toBe(true);
+    expect(renders.next()).toEqual({ seq: 2, url: "/" });
+    expect(renders.connect(true)).toBe(true);
+    expect(renders.next()).toBeUndefined();
+    expect(renders.connect(true)).toBe(false);
+  });
+
+  it("goes on to the next render when a reloading page answers without reloading", () => {
+    const renders = new RenderQueue();
+    renders.connect(true);
+    renders.request("/");
+    expect(renders.request("/")).toBeUndefined();
+    expect(renders.rendered(1)).toBe(true);
+    expect(renders.next()).toEqual({ seq: 2, url: "/" });
   });
 });
 
