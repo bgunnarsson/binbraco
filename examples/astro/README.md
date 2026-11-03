@@ -9,7 +9,7 @@ It uses `@binbraco/client` directly; Astro needs no adapter package.
 
 | File | What it does |
 | --- | --- |
-| `src/middleware.ts` | Spends a frame URL's ticket with `enterPreview` and redirects to the clean URL with the grant in a partitioned cookie. After that, `readPreview` finds the grant, the page is the draft from `fetchDraft` whatever the path, and the response gets `previewHeaders`. Without a grant the page is published content from the Delivery API |
+| `src/middleware.ts` | Serves the CMS's stylesheet and media from the site's origin. Spends a frame URL's ticket with `enterPreview` and redirects to the clean URL with the grant in a partitioned cookie. After that, `readPreview` finds the grant, the page is the draft from `fetchDraft` whatever the path, and the response gets `previewHeaders`. Without a grant the page is published content from the Delivery API |
 | `src/components/Preview.astro` | Rendered only in preview. Its script calls `connectRendered` with no `render`, so the page reloads on every draft change and keeps its scroll position |
 | `src/pages/[...path].astro` | The one route. Any path renders, because a page never published is framed at `/preview-<key>/` |
 
@@ -34,7 +34,8 @@ It uses `@binbraco/client` directly; Astro needs no adapter package.
    background; stop it with `pnpm astro dev stop`. It serves `https://localhost:5176`.
 
 The root `pnpm test` and `pnpm build` skip examples. `pnpm build` here type-checks and builds the
-Node server into `dist`.
+Node server into `dist`, and `pnpm start` runs it on HTTP port 4321 (set `PORT` and `HOST` to
+change it). The backoffice can frame it only over HTTPS, so put a TLS proxy in front.
 
 ## Dev only
 
@@ -42,11 +43,9 @@ Node server into `dist`.
   `@vitejs/plugin-basic-ssl`'s self-signed certificate. Accept it once in the browser by opening
   `https://localhost:5176` directly.
 - **The CMS's certificate.** The server calls the CMS, whose ASP.NET Core development certificate
-  Node does not trust by default. `pnpm dev` runs Node with `--use-system-ca`, so it trusts the
+  Node does not trust by default. `pnpm dev` and `pnpm start` run Node with `--use-system-ca`, so it trusts the
   certificate once `dotnet dev-certs https --trust` has put it in the system store. Nothing turns TLS
   checks off. On Windows, set `NODE_OPTIONS=--use-system-ca` yourself and run `astro dev`.
-- **Stylesheet and media.** They live on the CMS, so the dev server proxies `/css` and `/media` to
-  it. A production site serves them itself or from a CDN.
 
 ## In the Visual tab
 

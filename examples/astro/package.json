@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "dev": "NODE_OPTIONS=--use-system-ca astro dev",
-    "build": "astro check && astro build"
+    "build": "astro check && astro build",
+    "start": "NODE_OPTIONS=--use-system-ca node dist/server/entry.mjs"
   },
   "dependencies": {
     "@astrojs/node": "^11.1.9",
