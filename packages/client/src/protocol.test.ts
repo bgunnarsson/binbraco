@@ -222,6 +222,14 @@ describe("text owned by a framework", () => {
     click("h1");
     heading.replaceChildren(page.createTextNode("Typed"));
     heading.dispatchEvent(new window.FocusEvent("blur") as unknown as Event);
+    deliver({ type: "state", state: state([{ alias: "title", value: "Typed" }]) });
+    click("h1");
+    key("Escape");
+    expect(node!.nodeValue).toBe("Typed");
+
+    click("h1");
+    heading.replaceChildren(page.createTextNode("Typed"));
+    heading.dispatchEvent(new window.FocusEvent("blur") as unknown as Event);
     expect(heading.firstChild).toBe(node);
     expect(node!.nodeValue).toBe("Typed");
     expect(heading.hasAttribute("contenteditable")).toBe(false);

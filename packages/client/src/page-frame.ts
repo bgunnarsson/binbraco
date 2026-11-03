@@ -256,6 +256,7 @@ function write(node: Text, entry: Written, value: string) {
 }
 
 function editInPlace(element: HTMLElement, node: Text, stored: string, target: FrameTarget, handlers: FrameHandlers) {
+  const shown = node.nodeValue ?? "";
   const entry = remember(node, stored);
   if (node.nodeValue !== stored) {
     write(node, entry, stored);
@@ -265,7 +266,7 @@ function editInPlace(element: HTMLElement, node: Text, stored: string, target: F
   const onKeydown = (event: KeyboardEvent) => {
     event.stopPropagation();
     if (event.key === "Escape") {
-      write(node, entry, entry.rendered);
+      write(node, entry, shown);
       element.replaceChildren(node);
       handlers.onTextInput(target, stored);
       element.blur();
