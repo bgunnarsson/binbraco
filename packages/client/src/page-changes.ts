@@ -1,11 +1,14 @@
-const FIELD_ATTRIBUTE = "data-binbraco-field";
-const BLOCK_ATTRIBUTE = "data-binbraco-block";
+import { BLOCK_ATTRIBUTE, FIELD_ATTRIBUTE, ID_ATTRIBUTE } from "./attributes.js";
+import { identify } from "./element-ids.js";
+
 const SNIPPET_LENGTH = 60;
+const ID_PATTERN = new RegExp(` ${ID_ATTRIBUTE}="[^"]*"`, "g");
 
-export type PageChange = { kind: "added" | "changed" | "moved" | "removed"; label: string; element?: Element };
+export type PageChange = { kind: "added" | "changed" | "moved" | "removed"; label: string; elementId?: string };
 
+/** Ids are left out because only the draft has them, from an earlier check or comparison. */
 function normalise(html: string) {
-  return html.replace(/\s+/g, " ").trim();
+  return html.replace(ID_PATTERN, "").replace(/\s+/g, " ").trim();
 }
 
 function snippet(element: Element) {
@@ -34,7 +37,7 @@ function compareFields(draftScope: Element, publishedScope: Element, block: Elem
     const counterpart = index === -1 ? undefined : unmatched.splice(index, 1)[0];
 
     if (!counterpart || normalise(counterpart.outerHTML) !== normalise(field.outerHTML)) {
-      changes.push({ kind: "changed", label: snippet(field), element: field });
+      changes.push({ kind: "changed", label: snippet(field), elementId: identify(field) });
     }
   }
 
@@ -66,16 +69,16 @@ function compareBlocks(draft: Document, published: Document): Array<PageChange> 
   for (const [key, block] of draftBlocks) {
     const counterpart = publishedBlocks.get(key);
     if (!counterpart) {
-      changes.push({ kind: "added", label: snippet(block), element: block });
+      changes.push({ kind: "added", label: snippet(block), elementId: identify(block) });
       continue;
     }
 
     if (normalise(counterpart.outerHTML) !== normalise(block.outerHTML)) {
       const fields = compareFields(block, counterpart, block);
-      changes.push(...(fields.length ? fields : [{ kind: "changed" as const, label: snippet(block), element: block }]));
+      changes.push(...(fields.length ? fields : [{ kind: "changed" as const, label: snippet(block), elementId: identify(block) }]));
     }
     if (draftOrder.indexOf(key) !== publishedOrder.indexOf(key)) {
-      changes.push({ kind: "moved", label: snippet(block), element: block });
+      changes.push({ kind: "moved", label: snippet(block), elementId: identify(block) });
     }
   }
 

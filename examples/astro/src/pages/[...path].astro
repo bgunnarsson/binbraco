@@ -1,0 +1,52 @@
+---
+import { bbField } from "@bgunnarsson/binbraco-client";
+import Page from "../components/Page.astro";
+import Preview from "../components/Preview.astro";
+import { fetchItem, fetchItems, type Item } from "../delivery";
+
+type Site = Item<{ siteName?: string; address?: string; email?: string }>;
+type Meta = Item<{ metaTitle?: string | null; metaDescription?: string | null }>;
+
+const { page, preview } = Astro.locals;
+// Navigation and the site's details are published content, which the editor never overlays.
+const [home, navigation] = await Promise.all([
+  page?.contentType === "home" ? page : fetchItem("/").catch(() => undefined),
+  fetchItems("fetch=children:/").catch(() => []),
+]);
+const site = home as Site | undefined;
+const meta = page as Meta | undefined;
+
+if (!page) {
+  Astro.response.status = preview ? 401 : 404;
+}
+---
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{meta?.properties.metaTitle || meta?.name || ""}</title>
+    <meta name="description" content={meta?.properties.metaDescription ?? ""} />
+    <link rel="stylesheet" href="/css/site.css" />
+    {preview && <Preview backofficeOrigin={preview.backofficeOrigin} />}
+</head>
+<body>
+    <header class="site-header">
+        <a {...bbField("siteName", site)} class="site-header__name" href="/">{site?.properties.siteName}</a>
+        <nav class="site-header__nav">
+            {navigation.map((item) => <a href={item.route.path}>{item.name}</a>)}
+        </nav>
+    </header>
+    <main>
+        {page ? <Page page={page} /> : (
+            <section class="section">
+                <h1>{preview ? "This preview has expired" : "Page not found"}</h1>
+            </section>
+        )}
+    </main>
+    <footer class="site-footer">
+        <p {...bbField("address", site)}>{site?.properties.address}</p>
+        <a {...bbField("email", site)} href={`mailto:${site?.properties.email ?? ""}`}>{site?.properties.email}</a>
+    </footer>
+</body>
+</html>

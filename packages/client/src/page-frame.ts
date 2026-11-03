@@ -1,0 +1,425 @@
+import {
+  ADD_ATTRIBUTE,
+  BLOCK_ATTRIBUTE,
+  CHANGE_ATTRIBUTE,
+  DICTIONARY_ATTRIBUTE,
+  FIELD_ATTRIBUTE,
+  MEDIA_ATTRIBUTE,
+  OUTLINE_ATTRIBUTE,
+  TOOLBAR_ATTRIBUTE,
+} from "./attributes.js";
+import { findIdentified } from "./element-ids.js";
+import type { PageChange } from "./page-changes.js";
+import type { BlockAction, FrameTarget } from "./protocol.js";
+
+const BLOCK_TOOLS = `[${TOOLBAR_ATTRIBUTE}], [${ADD_ATTRIBUTE}]`;
+const TEXT_NODE = 3;
+
+export type TextChange = { blockKey?: string; alias: string; before: string; after: string };
+
+export type FrameHandlers = {
+  onSelect(target: FrameTarget): void;
+  onDictionary(key: string): void;
+  /** The stored text of a target, if it can be edited on the page. */
+  storedText(target: FrameTarget): string | undefined;
+  /** The stored markup of a rich text target, if it can be edited on the page. */
+  storedMarkup(target: FrameTarget): string | undefined;
+  onRichText(target: FrameTarget, element: HTMLElement, markup: string): void;
+  /** A click on the page outside whatever is being edited. */
+  onOutsideClick(): void;
+  onTextInput(target: FrameTarget, text: string): void;
+  onTextEditEnd(): void;
+  canEditBlock(blockKey: string): boolean;
+  onBlockAction(action: BlockAction, blockKey: string): void;
+  onUndo(): void;
+  onRedo(): void;
+};
+
+const BLOCK_BUTTONS: Array<{ action: BlockAction; label: string; icon: string }> = [
+  { action: "up", label: "Move up", icon: "↑" },
+  { action: "down", label: "Move down", icon: "↓" },
+  { action: "duplicate", label: "Duplicate", icon: "⧉" },
+  { action: "remove", label: "Delete", icon: "×" },
+];
+
+const FRAME_STYLES = `
+  [${FIELD_ATTRIBUTE}], [${BLOCK_ATTRIBUTE}], [${MEDIA_ATTRIBUTE}], [${DICTIONARY_ATTRIBUTE}] { cursor: pointer; }
+  [${BLOCK_ATTRIBUTE}]:hover { outline: 2px dashed #3544b1; outline-offset: -2px; }
+  [${BLOCK_ATTRIBUTE}] [${FIELD_ATTRIBUTE}]:hover,
+  :not([${BLOCK_ATTRIBUTE}]) > [${FIELD_ATTRIBUTE}]:not(:has([${BLOCK_ATTRIBUTE}])):hover {
+    outline: 2px solid #3544b1;
+    outline-offset: 2px;
+  }
+  [${MEDIA_ATTRIBUTE}]:hover { outline: 2px solid #3544b1; outline-offset: -2px; }
+  [${DICTIONARY_ATTRIBUTE}]:hover { outline: 2px dashed #c98a00; outline-offset: 2px; }
+  .tiptap { white-space: pre-wrap; }
+  [contenteditable] { cursor: text; outline: 2px solid #3544b1 !important; outline-offset: 2px; }
+  [${CHANGE_ATTRIBUTE}] { outline-offset: 2px; }
+  [${CHANGE_ATTRIBUTE}="added"] { outline: 2px solid #1b8a4b; }
+  [${CHANGE_ATTRIBUTE}="changed"] { outline: 2px solid #c98a00; }
+  [${CHANGE_ATTRIBUTE}="moved"] { outline: 2px dashed #7a3fb5; }
+  [${OUTLINE_ATTRIBUTE}] {
+    position: fixed;
+    z-index: 2147483646;
+    display: none;
+    box-sizing: border-box;
+    border: 2px dashed #3544b1;
+    pointer-events: none;
+  }
+  [${TOOLBAR_ATTRIBUTE}] {
+    position: fixed;
+    z-index: 2147483647;
+    display: none;
+    flex-direction: column;
+    transform: translateX(-100%);
+    background: #3544b1;
+    border-radius: 4px;
+    box-shadow: 0 1px 4px rgb(0 0 0 / 30%);
+  }
+  [${TOOLBAR_ATTRIBUTE}] button {
+    position: relative;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    color: #fff;
+    font: 16px/1 system-ui, sans-serif;
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+  [${ADD_ATTRIBUTE}] {
+    position: fixed;
+    z-index: 2147483647;
+    display: none;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    color: #fff;
+    font: 18px/1 system-ui, sans-serif;
+    background: #3544b1;
+    border: 0;
+    border-radius: 50%;
+    box-shadow: 0 1px 4px rgb(0 0 0 / 30%);
+    transform: translate(-50%, -50%);
+    cursor: pointer;
+  }
+  [${ADD_ATTRIBUTE}]:hover, [${ADD_ATTRIBUTE}]:focus-visible { background: #1b264f; }
+  [${TOOLBAR_ATTRIBUTE}] button:hover, [${TOOLBAR_ATTRIBUTE}] button:focus-visible { background: rgb(255 255 255 / 25%); }
+  [${ADD_ATTRIBUTE}]:hover::after, [${ADD_ATTRIBUTE}]:focus-visible::after,
+  [${TOOLBAR_ATTRIBUTE}] button:hover::after, [${TOOLBAR_ATTRIBUTE}] button:focus-visible::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    top: 50%;
+    right: calc(100% + 6px);
+    padding: 4px 8px;
+    color: #fff;
+    font: 13px/1.3 system-ui, sans-serif;
+    white-space: nowrap;
+    background: #1b264f;
+    border-radius: 4px;
+    transform: translateY(-50%);
+    pointer-events: none;
+  }
+`;
+
+/**
+ * Lives beside the body, because each refresh morphs the body to match the server's page. The outline
+ * is its own element for the same reason, and because the toolbar being outside the block ends the
+ * block's own hover. Both are fixed and follow the block on every scroll, because a page may scroll
+ * inside an element rather than the window.
+ */
+function createToolbar(page: Document, handlers: FrameHandlers) {
+  const toolbar = page.createElement("div");
+  toolbar.setAttribute(TOOLBAR_ATTRIBUTE, "");
+  toolbar.setAttribute("role", "toolbar");
+  toolbar.setAttribute("aria-label", "Block");
+  const outline = page.createElement("div");
+  outline.setAttribute(OUTLINE_ATTRIBUTE, "");
+  let block: Element | undefined;
+  let blockKey: string | undefined;
+
+  const createButton = (action: BlockAction, label: string, icon: string) => {
+    const button = page.createElement("button");
+    button.type = "button";
+    button.textContent = icon;
+    button.dataset.tooltip = label;
+    button.setAttribute("aria-label", label);
+    button.addEventListener("click", () => {
+      if (blockKey) {
+        handlers.onBlockAction(action, blockKey);
+      }
+      hide();
+    });
+    return button;
+  };
+
+  const addAbove = createButton("add-above", "Add a block above", "+");
+  const addBelow = createButton("add-below", "Add a block below", "+");
+  addAbove.setAttribute(ADD_ATTRIBUTE, "");
+  addBelow.setAttribute(ADD_ATTRIBUTE, "");
+
+  const hide = () => {
+    block = undefined;
+    toolbar.style.display = "none";
+    outline.style.display = "none";
+    addAbove.style.display = "none";
+    addBelow.style.display = "none";
+  };
+
+  const place = () => {
+    if (!block) {
+      return;
+    }
+
+    if (!block.isConnected) {
+      hide();
+      return;
+    }
+
+    const bounds = block.getBoundingClientRect();
+    outline.style.left = `${bounds.left}px`;
+    outline.style.top = `${bounds.top}px`;
+    outline.style.width = `${bounds.width}px`;
+    outline.style.height = `${bounds.height}px`;
+    outline.style.display = "block";
+    toolbar.style.left = `${bounds.right - 8}px`;
+    toolbar.style.top = `${Math.max(bounds.top, 0) + 8}px`;
+    // A column whatever room the block leaves: a fixed box shrinks to the space right of its left edge.
+    toolbar.style.display = "flex";
+
+    const center = bounds.left + bounds.width / 2;
+    addAbove.style.left = `${center}px`;
+    addAbove.style.top = `${bounds.top}px`;
+    addAbove.style.display = "block";
+    addBelow.style.left = `${center}px`;
+    addBelow.style.top = `${bounds.bottom}px`;
+    addBelow.style.display = "block";
+  };
+
+  for (const { action, label, icon } of BLOCK_BUTTONS) {
+    toolbar.append(createButton(action, label, icon));
+  }
+  page.documentElement.append(outline, addAbove, addBelow, toolbar);
+
+  page.addEventListener("mouseover", (event) => {
+    const element = event.target as Element;
+    if (element.closest(BLOCK_TOOLS)) {
+      return;
+    }
+
+    const hovered = element.closest(`[${BLOCK_ATTRIBUTE}]`);
+    blockKey = hovered?.getAttribute(BLOCK_ATTRIBUTE) ?? undefined;
+    if (!hovered || !blockKey || !handlers.canEditBlock(blockKey)) {
+      hide();
+      return;
+    }
+
+    block = hovered;
+    place();
+  });
+
+  page.addEventListener("scroll", place, { capture: true, passive: true });
+  page.defaultView!.addEventListener("resize", place);
+}
+
+/**
+ * The element's text, when it is all one Text node. Anything more may be a framework's own nodes,
+ * which it keeps and would stop updating, or throw on, if they were replaced. `nodeType` rather than
+ * `instanceof`, because this may run in another window's realm.
+ */
+function onlyText(element: Element) {
+  const [node, ...rest] = element.childNodes;
+  return node?.nodeType === TEXT_NODE && rest.length === 0 ? (node as Text) : undefined;
+}
+
+type Written = { rendered: string; stored: string; written: string };
+
+/**
+ * What the page had rendered into each Text node changed here. A framework skips a render whose
+ * value has not changed, so when the stored value returns to the one it rendered, the rendered text
+ * has to be written back by hand. A node the page has rendered over since is remembered afresh.
+ */
+const written = new WeakMap<Text, Written>();
+
+function remember(node: Text, stored: string) {
+  const known = written.get(node);
+  if (known && known.written === node.nodeValue) {
+    return known;
+  }
+
+  const fresh = { rendered: node.nodeValue ?? "", stored, written: node.nodeValue ?? "" };
+  written.set(node, fresh);
+  return fresh;
+}
+
+function write(node: Text, entry: Written, value: string) {
+  entry.written = value;
+  node.nodeValue = value;
+}
+
+function editInPlace(element: HTMLElement, node: Text, stored: string, target: FrameTarget, handlers: FrameHandlers) {
+  const shown = node.nodeValue ?? "";
+  const entry = remember(node, stored);
+  if (node.nodeValue !== stored) {
+    write(node, entry, stored);
+  }
+
+  const onInput = () => handlers.onTextInput(target, element.textContent ?? "");
+  const onKeydown = (event: KeyboardEvent) => {
+    event.stopPropagation();
+    if (event.key === "Escape") {
+      write(node, entry, shown);
+      element.replaceChildren(node);
+      handlers.onTextInput(target, stored);
+      element.blur();
+    } else if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      element.blur();
+    }
+  };
+
+  // Typing may replace the node, as select-all and Delete does, so the original goes back holding the result.
+  element.addEventListener("input", onInput);
+  element.addEventListener("keydown", onKeydown);
+  element.addEventListener(
+    "blur",
+    () => {
+      write(node, entry, element.textContent ?? "");
+      element.replaceChildren(node);
+      element.removeAttribute("contenteditable");
+      element.removeEventListener("input", onInput);
+      element.removeEventListener("keydown", onKeydown);
+      handlers.onTextEditEnd();
+    },
+    { once: true },
+  );
+
+  element.setAttribute("contenteditable", "plaintext-only");
+  element.focus();
+}
+
+/** Prepares a freshly loaded document: field hints, block controls, and clicks that select instead of navigate. */
+export function connectFrame(page: Document, handlers: FrameHandlers) {
+  const style = page.createElement("style");
+  style.textContent = FRAME_STYLES;
+  page.head.append(style);
+  createToolbar(page, handlers);
+
+  page.addEventListener(
+    "click",
+    (event) => {
+      const element = event.target as HTMLElement;
+      if (element.closest(`${BLOCK_TOOLS}, [contenteditable]`)) {
+        return;
+      }
+
+      const dictionaryKey = element.closest(`[${DICTIONARY_ATTRIBUTE}]`)?.getAttribute(DICTIONARY_ATTRIBUTE);
+      const target = findTarget(element);
+      handlers.onOutsideClick();
+
+      // Nothing here to edit, so the page's own menus and dropdowns get the click. Only leaving the page is stopped.
+      if (!dictionaryKey && !target.blockKey && !target.alias) {
+        if (element.closest("a[href], form button, input[type=submit], input[type=image]")) {
+          event.preventDefault();
+        }
+        return;
+      }
+
+      event.preventDefault();
+      event.stopPropagation();
+
+      if (dictionaryKey) {
+        handlers.onDictionary(dictionaryKey);
+        return;
+      }
+
+      const stored = handlers.storedText(target);
+      const markup = handlers.storedMarkup(target);
+      const field = element.closest<HTMLElement>(`[${FIELD_ATTRIBUTE}]`);
+      const node = field ? onlyText(field) : undefined;
+      if (stored !== undefined && field && node?.nodeValue?.trim() === stored.trim()) {
+        editInPlace(field, node, stored, target, handlers);
+      } else if (markup !== undefined && field) {
+        handlers.onRichText(target, field, markup);
+      } else {
+        handlers.onSelect(target);
+      }
+    },
+    { capture: true },
+  );
+
+  page.addEventListener("keydown", (event) => {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
+      event.preventDefault();
+      if (event.shiftKey) {
+        handlers.onRedo();
+      } else {
+        handlers.onUndo();
+      }
+    }
+  });
+}
+
+/** A field inside a block belongs to that block; the property holding the blocks does not. */
+function findTarget(element: Element): FrameTarget {
+  const block = element.closest(`[${BLOCK_ATTRIBUTE}]`);
+  const field = element.closest(`[${FIELD_ATTRIBUTE}], [${MEDIA_ATTRIBUTE}]`);
+  const alias = field?.getAttribute(FIELD_ATTRIBUTE) ?? field?.getAttribute(MEDIA_ATTRIBUTE) ?? undefined;
+
+  return {
+    blockKey: block?.getAttribute(BLOCK_ATTRIBUTE) ?? undefined,
+    alias: (block ? block.contains(field) : true) ? alias : undefined,
+  };
+}
+
+/**
+ * Shows a typed value straight away, where the page shows it as stored, ahead of the next render.
+ * Only the Text node's value changes, so a framework still owns the node it rendered.
+ */
+export function patchText(page: Document, changes: Array<TextChange>) {
+  for (const { blockKey, alias, before, after } of changes) {
+    const scope = blockKey ? `[${BLOCK_ATTRIBUTE}="${blockKey}"] ` : "";
+    for (const element of page.querySelectorAll(`${scope}[${FIELD_ATTRIBUTE}="${alias}"]`)) {
+      const inScope = blockKey || !element.closest(`[${BLOCK_ATTRIBUTE}]`);
+      const node = onlyText(element);
+      if (!inScope || !node || element.hasAttribute("contenteditable")) {
+        continue;
+      }
+
+      const known = written.get(node);
+      if (known?.written === node.nodeValue && known.stored === after) {
+        write(node, known, known.rendered);
+      } else if (node.nodeValue?.trim() === before.trim()) {
+        write(node, remember(node, before), after);
+      }
+    }
+  }
+}
+
+export function markChanges(page: Document, changes: Array<PageChange>) {
+  clearChanges(page);
+  for (const { kind, elementId } of changes) {
+    if (elementId) {
+      findIdentified(page, elementId)?.setAttribute(CHANGE_ATTRIBUTE, kind);
+    }
+  }
+}
+
+export function clearChanges(page: Document) {
+  for (const element of page.querySelectorAll(`[${CHANGE_ATTRIBUTE}]`)) {
+    element.removeAttribute(CHANGE_ATTRIBUTE);
+  }
+}
+
+export function showElement(page: Document, elementId: string) {
+  const element = findIdentified(page, elementId);
+  if (!element) {
+    return;
+  }
+
+  element.scrollIntoView({ behavior: "smooth", block: "center" });
+  element.animate(
+    [{ outline: "4px solid #3544b1", outlineOffset: "2px" }, { outline: "4px solid transparent", outlineOffset: "2px" }],
+    { duration: 1200, easing: "ease-out" },
+  );
+}

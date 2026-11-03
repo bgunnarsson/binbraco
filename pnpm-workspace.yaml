@@ -1,0 +1,7 @@
+packages:
+  - Binbraco/Client
+  - packages/*
+  - examples/*
+
+allowBuilds:
+  esbuild: true

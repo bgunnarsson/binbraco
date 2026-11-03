@@ -11,5 +11,7 @@ namespace Binbraco
         public const string VisualEditorViewerCookie = "binbraco-preview-viewer";
 
         public const string VisualEditorRequestItem = "Binbraco.VisualEditor.Request";
+
+        public const string VisualEditorPreviewItem = "Binbraco.VisualEditor.Preview";
     }
 }
