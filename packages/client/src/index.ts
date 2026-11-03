@@ -1,5 +1,18 @@
 export * from "./attributes.js";
 export { findIdentified } from "./element-ids.js";
+export {
+  connect,
+  exchangeTicket,
+  fetchDraft,
+  isPreview,
+  PREVIEW_PARAMETER,
+  type ContentListener,
+  type ContentQuery,
+  type Preview,
+  type PreviewGrant,
+  type PreviewOptions,
+} from "./headless.js";
+export { bbBlock, bbField } from "./markers.js";
 export { clearMedia, markMedia, type MediaField } from "./media-fields.js";
 export { comparePages, type PageChange } from "./page-changes.js";
 export { checkPage, type PageIssue } from "./page-check.js";

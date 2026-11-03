@@ -1,6 +1,7 @@
 import {
   envelope,
   findIdentified,
+  PREVIEW_PARAMETER,
   PROTOCOL_VERSION,
   receive,
   type BackofficeMessage,
@@ -417,6 +418,12 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
         this._message = undefined;
       } else if (data.url) {
         this.#render(data.url);
+      } else if (data.frontendOrigin) {
+        // A headless page reads the draft again with the credential it holds, so it is told only
+        // that the draft changed, at the URL it was framed at without its spent ticket.
+        const url = new URL(this._frameUrl);
+        url.searchParams.delete(PREVIEW_PARAMETER);
+        this.#render(url.href);
       }
     } catch (error) {
       if (abort.signal.aborted) {
