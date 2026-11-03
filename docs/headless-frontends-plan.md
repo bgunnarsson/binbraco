@@ -172,12 +172,15 @@ starts first.
 
 ### Phase 1: split the page client, same process
 
-- [ ] Add a root pnpm workspace with `packages/client`, consumed by `Binbraco/Client`.
-- [ ] Move `connectFrame`, `findTarget`, `patchText`, overlays, `page-check`, `media-fields` and
-      `page-changes` there, importing nothing from Umbraco.
-- [ ] `connectFrame` takes a `Document` and handlers, not an iframe.
-- [ ] Replace `Element` references in panels with marker ids.
-- [ ] Share the `data-binbraco-*` constants, now declared in four files.
+- [x] Add a root pnpm workspace with `packages/client`, consumed by `Binbraco/Client`.
+- [x] Move `connectFrame`, `findTarget`, `patchText`, overlays, `page-check`, `media-fields` and
+      `page-changes` there, importing nothing from Umbraco. `mediaReferences` reads backoffice values
+      and stays, as do `refreshFrame` and `fetchPage` until phase 2.
+- [x] `connectFrame` takes a `Document` and handlers, not an iframe.
+- [x] Replace `Element` references in panels with ids. Marker values are not unique enough, since
+      headings, images and links carry none, so the page side assigns `data-binbraco-id`, and
+      `comparePages` ignores it.
+- [x] Share the `data-binbraco-*` constants, which were declared in four files.
 
 Exit: `pnpm test` passes and the Visual tab behaves as before.
 
