@@ -8,6 +8,7 @@ import {
   FIELD_ATTRIBUTE,
   INVALID_ATTRIBUTE,
   MEDIA_ATTRIBUTE,
+  MEDIA_BLOCK_ATTRIBUTE,
   OUTLINE_ATTRIBUTE,
   TOOLBAR_ATTRIBUTE,
 } from "./attributes.js";
@@ -453,11 +454,18 @@ export function connectFrame(page: Document, handlers: FrameHandlers) {
   });
 }
 
-/** A field inside a block belongs to that block; the property holding the blocks does not. */
+/**
+ * A field inside a block belongs to that block; the property holding the blocks does not. A found
+ * image may name its block itself, when the template marks no block around it.
+ */
 function findTarget(element: Element): FrameTarget {
   const block = element.closest(`[${BLOCK_ATTRIBUTE}]`);
   const field = element.closest(`[${FIELD_ATTRIBUTE}], [${MEDIA_ATTRIBUTE}]`);
   const alias = field?.getAttribute(FIELD_ATTRIBUTE) ?? field?.getAttribute(MEDIA_ATTRIBUTE) ?? undefined;
+  const mediaBlock = field?.getAttribute(MEDIA_BLOCK_ATTRIBUTE);
+  if (mediaBlock && alias) {
+    return { blockKey: mediaBlock, alias };
+  }
 
   return {
     blockKey: block?.getAttribute(BLOCK_ATTRIBUTE) ?? undefined,

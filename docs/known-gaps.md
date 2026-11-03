@@ -8,13 +8,9 @@ What the Visual tab does not do yet, most significant first.
   message is outlined in red, and the message itself is read in the form.
 - **Fragments a page loads itself have no markers.** A form or `bin-get` that fetches HTML from the
   CMS asks without the session, so what it loads renders as the public site does.
-- **Uploads and image croppers show the saved value until saved.** Converting them early would move
-  their temporary files into media, so the session keeps the stored value.
-
-- **Found images have limits.** An image used by two fields in one scope opens the first field.
-  A block's image needs the block's root to be `<bb-block>`, and an image cropper's or upload field's
-  file is found only once saved. A swapped image set in a stylesheet file does not
-  show in Changes.
+- **Found images outside a block marker need to be one block's.** An image no `<bb-block>` holds is
+  found for a block only when no other block picked the same file. In Changes, an image the published
+  page's HTML never names, such as one a script loads, is listed as changed.
 
 ## Preview
 
@@ -23,12 +19,6 @@ What the Visual tab does not do yet, most significant first.
 - **An edit inside script-built content resets it.** A refresh leaves alone whatever the server
   renders as it did last time, but an element whose own markup changed goes back to the server's, and
   inline scripts don't run again. A site that needs to mount it again can do so on `binbraco:rendered`.
-- **A page that redirects with script or a meta refresh still leaves.** A redirect answer, from
-  `umbracoRedirect` or a template, shows where it would go instead, but the frame can't stop a page
-  that navigates itself once loaded. Whether eimskip's `Redirect` template pages redirect on the server
-  has not been checked.
-- **An internal redirect previews its target.** `umbracoInternalRedirectId` swaps in another document
-  before the template renders, so the frame shows that document without this one's edits.
 
 ## Not tested
 
@@ -52,6 +42,8 @@ What the Visual tab does not do yet, most significant first.
 - Close on a block opened from the preview putting back its content and settings: not run
 - A refresh keeping script-built content, script-submitted forms and the redirect notice: unit
   tested, not run against eimskip
+- Found images given to fields in page order, found for a block without a marker, and listed in
+  Changes from a stylesheet: unit tested, not run in the backoffice
 
 ## Against Arjo.UmbracoVisualEditor
 
@@ -74,7 +66,7 @@ Compared with its README, changelog and docs on 2026-11-02, not by running it.
 
 - **No template changes.** Binbraco needs `<bb-field>` and `<bb-block>` in every template, which is its
   biggest adoption cost.
-- Block Grid and Single Block, drag and drop, and copy and paste
-- Rich text in place, validation on the page, and keyboard navigation
+- Copy and paste of blocks
+- Rich text in place, validation messages on the page, and keyboard navigation
 - Tested variants, read-only mode and Umbraco 17 support
 - A side panel for all page settings, and appsettings to limit document types

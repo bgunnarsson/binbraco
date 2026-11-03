@@ -1,7 +1,7 @@
 import { identify } from "./element-ids.js";
 import { fetchPage } from "./fetch-page.js";
 import { clearMedia, markMedia } from "./media-fields.js";
-import { comparePages, type PageChange } from "./page-changes.js";
+import { compareMedia, comparePages, type PageChange } from "./page-changes.js";
 import { checkPage } from "./page-check.js";
 import { clearChanges, connectFrame, markChanges, markInvalid, patchText, showElement, type TextChange } from "./page-frame.js";
 import {
@@ -123,9 +123,12 @@ export function connectPage(page: Document, { backoffice, capabilities, render }
     let changes: Array<PageChange> | null = failed ? null : [];
     if (published) {
       changes = comparePages(page, published);
+    }
+    const media = markMedia(page, state.media);
+    if (published && changes) {
+      changes.push(...compareMedia(media, published, changes));
       markChanges(page, changes);
     }
-    markMedia(page, state.media);
     markInvalid(page, invalid);
     send({ type: "inspected", issues, changes });
   };

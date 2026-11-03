@@ -1,5 +1,6 @@
 import { BLOCK_ATTRIBUTE, FIELD_ATTRIBUTE, ID_ATTRIBUTE } from "./attributes.js";
 import { identify } from "./element-ids.js";
+import type { MediaField } from "./media-fields.js";
 
 const SNIPPET_LENGTH = 60;
 const ID_PATTERN = new RegExp(` ${ID_ATTRIBUTE}="[^"]*"`, "g");
@@ -108,4 +109,28 @@ export function comparePages(draft: Document, published: Document): Array<PageCh
     ...compareFields(draft.body, published.body, null),
     ...compareBlocks(draft, published),
   ];
+}
+
+/**
+ * Images found on the page whose file the published page never names, such as a background swapped
+ * in a stylesheet outside any field. One inside an element already listed as changed adds nothing.
+ */
+export function compareMedia(media: ReadonlyMap<Element, MediaField>, published: Document, changes: ReadonlyArray<PageChange>) {
+  const html = published.documentElement.outerHTML;
+  const listed = new Set(changes.flatMap(({ elementId }) => (elementId ? [elementId] : [])));
+  const added: Array<PageChange> = [];
+
+  for (const [element, field] of media) {
+    const inListed = (node: Element | null): boolean =>
+      !!node && ((node.hasAttribute(ID_ATTRIBUTE) && listed.has(node.getAttribute(ID_ATTRIBUTE)!)) || inListed(node.parentElement));
+    if (html.includes(field.path) || html.includes(encodeURI(field.path)) || inListed(element)) {
+      continue;
+    }
+
+    const elementId = identify(element);
+    listed.add(elementId);
+    added.push({ kind: "changed", label: `Image: ${field.alias}`, elementId });
+  }
+
+  return added;
 }

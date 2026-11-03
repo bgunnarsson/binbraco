@@ -3,6 +3,8 @@ export const FIELD_ATTRIBUTE = "data-binbraco-field";
 export const BLOCK_ATTRIBUTE = "data-binbraco-block";
 export const DICTIONARY_ATTRIBUTE = "data-binbraco-dictionary";
 export const MEDIA_ATTRIBUTE = "data-binbraco-media";
+/** The block a found image belongs to, when no block marker on the page holds it. */
+export const MEDIA_BLOCK_ATTRIBUTE = "data-binbraco-media-block";
 export const CHANGE_ATTRIBUTE = "data-binbraco-change";
 export const TOOLBAR_ATTRIBUTE = "data-binbraco-toolbar";
 export const OUTLINE_ATTRIBUTE = "data-binbraco-outline";

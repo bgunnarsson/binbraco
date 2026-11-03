@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from "vitest";
-import { MEDIA_ATTRIBUTE } from "./attributes.js";
+import { MEDIA_ATTRIBUTE, MEDIA_BLOCK_ATTRIBUTE } from "./attributes.js";
 import { findIdentified, identify } from "./element-ids.js";
 import { clearMedia, markMedia } from "./media-fields.js";
-import { comparePages } from "./page-changes.js";
+import { compareMedia, comparePages } from "./page-changes.js";
 import { checkPage } from "./page-check.js";
 import { connectFrame, type FrameHandlers } from "./page-frame.js";
 
@@ -48,6 +48,29 @@ describe("media fields", () => {
     expect(marked("second")).toHaveLength(1);
     clearMedia(document);
     expect(marked("second")).toHaveLength(0);
+  });
+
+  it("gives an image two fields hold to each in page order, and an image inside a found link to the link's field", () => {
+    markMedia(render(`
+      <a id="lightbox" href="/media/a/one.jpg"><img id="thumb" src="/media/a/one.jpg?width=200"></a>
+      <div id="banner" style="background-image: url('/media/a/one.jpg')"></div>
+      <img id="third" src="/media/a/one.jpg">
+    `), [{ alias: "gallery", path: "/media/a/one.jpg" }, { alias: "banner", path: "/media/a/one.jpg" }]);
+    expect(["lightbox", "thumb", "banner", "third"].map((id) => document.getElementById(id)?.getAttribute(MEDIA_ATTRIBUTE)))
+      .toEqual(["gallery", "gallery", "banner", "banner"]);
+  });
+
+  it("finds a block's image no block marker holds when only that block has it", () => {
+    markMedia(render('<div id="hero" style="background-image: url(/media/a/one.jpg)"></div><img id="shared" src="/media/b/two.jpg">'), [
+      { blockKey: "a", alias: "background", path: "/media/a/one.jpg" },
+      { blockKey: "a", alias: "photo", path: "/media/b/two.jpg" },
+      { blockKey: "b", alias: "photo", path: "/media/b/two.jpg" },
+    ]);
+    expect(document.querySelector("#hero")?.getAttribute(MEDIA_ATTRIBUTE)).toBe("background");
+    expect(document.querySelector("#hero")?.getAttribute(MEDIA_BLOCK_ATTRIBUTE)).toBe("a");
+    expect(document.querySelector("#shared")?.hasAttribute(MEDIA_ATTRIBUTE)).toBe(false);
+    clearMedia(document);
+    expect(document.querySelector("#hero")?.hasAttribute(MEDIA_BLOCK_ATTRIBUTE)).toBe(false);
   });
 });
 
@@ -123,6 +146,20 @@ describe("page changes", () => {
     const draft = page('<p data-binbraco-field="intro">New</p>', "<title>New</title>");
     const published = page('<p data-binbraco-field="intro">Old</p>', "<title>Old</title>");
     expect(comparePages(draft, published).map((change) => change.label)).toEqual(["Page title: New", "New"]);
+  });
+
+  it("lists an image swapped in a stylesheet, but not one inside an element already listed", () => {
+    const style = (path: string) => `<style>.hero { background-image: url(${path}) }</style>`;
+    document.head.innerHTML = style("/media/a/new.jpg");
+    document.body.innerHTML = '<div class="hero"></div><p data-binbraco-field="intro"><img src="/media/b/new.jpg"></p>';
+    const published = page('<div class="hero"></div><p data-binbraco-field="intro"><img src="/media/b/old.jpg"></p>', style("/media/a/old.jpg"));
+
+    const changes = comparePages(document, published);
+    const media = markMedia(document, [{ alias: "hero", path: "/media/a/new.jpg" }, { alias: "inline", path: "/media/b/new.jpg" }]);
+    const found = compareMedia(media, published, changes);
+    expect(found.map((change) => change.label)).toEqual(["Image: hero"]);
+    expect(findIdentified(document, found[0].elementId!)?.className).toBe("hero");
+    document.head.innerHTML = "";
   });
 });
 
