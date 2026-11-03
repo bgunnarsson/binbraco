@@ -15,6 +15,12 @@ export type DictionaryEditSteps = {
 
 export type DictionaryEditResult = "saved" | "cancelled" | "unavailable";
 
+/** Umbraco's own lookup ignores case, so a key in another case finds the item too, though an exact match wins. */
+export function findDictionaryItem<T extends { name?: string | null }>(items: ReadonlyArray<T>, key: string) {
+  const folded = key.toLowerCase();
+  return items.find((item) => item.name === key) ?? items.find((item) => item.name?.toLowerCase() === folded);
+}
+
 /**
  * The dialog opens only after the warning is accepted: a dictionary save has no draft to fall back on.
  * An editor who dismissed the warning for good still has the dialog's own "Save to the live site".
@@ -34,12 +40,12 @@ export async function editDictionaryItem(key: string, { find, warn, open }: Dict
 
 export function dictionaryEditSteps(host: UmbControllerHost): DictionaryEditSteps {
   return {
-    /** Umbraco's filter matches any part of a key, so the exact one is picked out of the results. */
+    /** Umbraco's filter matches any part of a key, so the whole key is picked out of the results. */
     async find(key) {
       const { data } = await tryExecute(host, DictionaryService.getDictionary({ query: { filter: key, take: 100 } }), {
         disableNotifications: true,
       });
-      return data?.items.find((item) => item.name === key)?.id;
+      return findDictionaryItem(data?.items ?? [], key)?.id;
     },
 
     warn(key) {

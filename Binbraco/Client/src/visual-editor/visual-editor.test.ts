@@ -2,7 +2,7 @@
 import type { UmbPropertyElement } from "@umbraco-cms/backoffice/property";
 import { describe, expect, it, vi } from "vitest";
 import { blockField, blockKeys, blockProperty, duplicateBlock, editableMarkup, fieldValues, findBlock, moveBlock, plainText, removeBlock, setBlockField, type BlockListValue } from "./block-values.js";
-import { editDictionaryItem, type DictionaryEditSteps } from "./dictionary-edit.js";
+import { editDictionaryItem, findDictionaryItem, type DictionaryEditSteps } from "./dictionary-edit.js";
 import { EditHistory } from "./edit-history.js";
 import { addBlockAfter, addBlockBefore, revealField, showBlock, tabMark } from "./form-navigation.js";
 import { mediaReferences } from "./media-fields.js";
@@ -275,6 +275,14 @@ describe("dictionary edits", () => {
 
     expect(await editDictionaryItem("key", missing)).toBe("unavailable");
     expect(missing.warn).not.toHaveBeenCalled();
+  });
+
+  it("finds a key written in another case, but prefers the exact one", () => {
+    const items = [{ id: "upper", name: "Footer.Copyright" }, { id: "exact", name: "footer.copyright" }];
+
+    expect(findDictionaryItem(items, "FOOTER.copyright")?.id).toBe("upper");
+    expect(findDictionaryItem(items, "footer.copyright")?.id).toBe("exact");
+    expect(findDictionaryItem(items, "footer")).toBeUndefined();
   });
 });
 

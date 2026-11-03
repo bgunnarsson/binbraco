@@ -14,9 +14,6 @@ What the Visual tab does not do yet, most significant first.
   domestic calculator can't show results. Letting the click through and cancelling only a `submit`
   that no page handler prevented would fix it. Fragments loaded that way would still render
   without markers.
-- **Dictionary keys must match in case.** The lookup picks the item whose key equals the marker's,
-  while Umbraco's own lookup ignores case, so a template key with a typo in its case renders but
-  can't be edited.
 - **Closing a block opened from the preview keeps its edits.** They reach the document as they are
   typed, so Close does not discard them. Undo does.
 - **Nested blocks open only from the top level.** A block inside a block has no entry in the form
