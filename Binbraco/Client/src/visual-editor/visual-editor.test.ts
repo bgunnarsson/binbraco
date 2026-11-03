@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import type { UmbPropertyElement } from "@umbraco-cms/backoffice/property";
 import { describe, expect, it, vi } from "vitest";
-import { blockChain, blockData, blockField, blockKeys, blockProperty, duplicateBlock, editableMarkup, fieldValues, findBlock, moveBlock, plainText, removeBlock, setBlockField, type BlockValue } from "./block-values.js";
+import { blockChain, blockData, blockField, blockKeys, blockProperty, duplicateBlock, editableMarkup, fieldValues, findBlock, moveBlock, moveBlockTo, plainText, removeBlock, setBlockField, type BlockValue } from "./block-values.js";
 import { editDictionaryItem, findDictionaryItem, type DictionaryEditSteps } from "./dictionary-edit.js";
 import { EditHistory } from "./edit-history.js";
 import { addBlockAfter, addBlockBefore, revealField, showBlock, tabMark } from "./form-navigation.js";
@@ -105,6 +105,13 @@ describe("block values in other block editors", () => {
       { blockKey: "one", alias: "title", value: "Single" },
     ]);
     expect(blockKeys(values)).toEqual(["row", "col", "col2", "holder", "a", "b"]);
+  });
+
+  it("moves a dropped block beside its target only within the same list", () => {
+    expect(areaOrder(moveBlockTo(grid(), "col", "col2", "after"))).toEqual(["col2", "col"]);
+    expect(areaOrder(moveBlockTo(grid(), "col2", "col", "before"))).toEqual(["col2", "col"]);
+    expect(order(nested(moveBlockTo(grid(), "a", "b", "after")))).toEqual(["b", "a"]);
+    expect(moveBlockTo(grid(), "col", "holder", "after")).toEqual(grid());
   });
 
   it("moves within a grid area and within a nested list", () => {

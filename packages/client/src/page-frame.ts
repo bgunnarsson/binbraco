@@ -3,6 +3,8 @@ import {
   BLOCK_ATTRIBUTE,
   CHANGE_ATTRIBUTE,
   DICTIONARY_ATTRIBUTE,
+  DRAG_ATTRIBUTE,
+  DROP_ATTRIBUTE,
   FIELD_ATTRIBUTE,
   MEDIA_ATTRIBUTE,
   OUTLINE_ATTRIBUTE,
@@ -10,7 +12,7 @@ import {
 } from "./attributes.js";
 import { findIdentified } from "./element-ids.js";
 import type { PageChange } from "./page-changes.js";
-import type { BlockAction, FrameTarget } from "./protocol.js";
+import type { BlockAction, DropPosition, FrameTarget } from "./protocol.js";
 
 const BLOCK_TOOLS = `[${TOOLBAR_ATTRIBUTE}], [${ADD_ATTRIBUTE}]`;
 const TEXT_NODE = 3;
@@ -31,6 +33,7 @@ export type FrameHandlers = {
   onTextEditEnd(): void;
   canEditBlock(blockKey: string): boolean;
   onBlockAction(action: BlockAction, blockKey: string): void;
+  onBlockMove(blockKey: string, targetKey: string, position: DropPosition): void;
   onUndo(): void;
   onRedo(): void;
 };
@@ -105,6 +108,17 @@ const FRAME_STYLES = `
   }
   [${ADD_ATTRIBUTE}]:hover, [${ADD_ATTRIBUTE}]:focus-visible { background: #1b264f; }
   [${TOOLBAR_ATTRIBUTE}] button:hover, [${TOOLBAR_ATTRIBUTE}] button:focus-visible { background: rgb(255 255 255 / 25%); }
+  [${TOOLBAR_ATTRIBUTE}] [${DRAG_ATTRIBUTE}] { cursor: grab; touch-action: none; }
+  [${DROP_ATTRIBUTE}] {
+    position: fixed;
+    z-index: 2147483646;
+    display: none;
+    height: 4px;
+    background: #3544b1;
+    border-radius: 2px;
+    transform: translateY(-50%);
+    pointer-events: none;
+  }
   [${ADD_ATTRIBUTE}]:hover::after, [${ADD_ATTRIBUTE}]:focus-visible::after,
   [${TOOLBAR_ATTRIBUTE}] button:hover::after, [${TOOLBAR_ATTRIBUTE}] button:focus-visible::after {
     content: attr(data-tooltip);
@@ -196,14 +210,83 @@ function createToolbar(page: Document, handlers: FrameHandlers) {
     addBelow.style.display = "block";
   };
 
+  const drop = page.createElement("div");
+  drop.setAttribute(DROP_ATTRIBUTE, "");
+  const handle = page.createElement("button");
+  handle.type = "button";
+  handle.textContent = "⠿";
+  handle.dataset.tooltip = "Drag to move";
+  handle.setAttribute("aria-label", "Drag to move");
+  handle.setAttribute(DRAG_ATTRIBUTE, "");
+  let dragged: { blockKey: string; block: Element } | undefined;
+  let target: { targetKey: string; position: DropPosition } | undefined;
+
+  /** The block under the pointer it would go beside: never the dragged block or one inside it. */
+  const dropTarget = (x: number, y: number) => {
+    const under = page.elementFromPoint(x, y);
+    const block = under && !under.closest(BLOCK_TOOLS) ? under.closest(`[${BLOCK_ATTRIBUTE}]`) : null;
+    const targetKey = block?.getAttribute(BLOCK_ATTRIBUTE);
+    if (!block || !targetKey || !dragged || dragged.block.contains(block) || !handlers.canEditBlock(targetKey)) {
+      return undefined;
+    }
+
+    const bounds = block.getBoundingClientRect();
+    const position: DropPosition = y < bounds.top + bounds.height / 2 ? "before" : "after";
+    return { targetKey, position, bounds };
+  };
+
+  const endDrag = () => {
+    dragged = undefined;
+    target = undefined;
+    drop.style.display = "none";
+  };
+
+  handle.addEventListener("pointerdown", (event) => {
+    if (!block || !blockKey) {
+      return;
+    }
+
+    event.preventDefault();
+    handle.setPointerCapture(event.pointerId);
+    dragged = { blockKey, block };
+  });
+
+  handle.addEventListener("pointermove", (event) => {
+    if (!dragged) {
+      return;
+    }
+
+    const found = dropTarget(event.clientX, event.clientY);
+    target = found && { targetKey: found.targetKey, position: found.position };
+    if (!found) {
+      drop.style.display = "none";
+      return;
+    }
+
+    drop.style.left = `${found.bounds.left}px`;
+    drop.style.width = `${found.bounds.width}px`;
+    drop.style.top = `${found.position === "before" ? found.bounds.top : found.bounds.bottom}px`;
+    drop.style.display = "block";
+  });
+
+  handle.addEventListener("pointerup", () => {
+    if (dragged && target) {
+      handlers.onBlockMove(dragged.blockKey, target.targetKey, target.position);
+      hide();
+    }
+    endDrag();
+  });
+  handle.addEventListener("pointercancel", endDrag);
+
+  toolbar.append(handle);
   for (const { action, label, icon } of BLOCK_BUTTONS) {
     toolbar.append(createButton(action, label, icon));
   }
-  page.documentElement.append(outline, addAbove, addBelow, toolbar);
+  page.documentElement.append(outline, drop, addAbove, addBelow, toolbar);
 
   page.addEventListener("mouseover", (event) => {
     const element = event.target as Element;
-    if (element.closest(BLOCK_TOOLS)) {
+    if (dragged || element.closest(BLOCK_TOOLS)) {
       return;
     }
 

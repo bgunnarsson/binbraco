@@ -7,6 +7,7 @@ import {
   type BackofficeMessage,
   type BlockAction,
   type Capability,
+  type DropPosition,
   type EditorState,
   type FrameTarget,
   type PageChange,
@@ -37,6 +38,7 @@ import {
   findBlock,
   isRichText,
   moveBlock,
+  moveBlockTo,
   plainText,
   removeBlock,
   setBlockField,
@@ -343,6 +345,13 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
     this.#setValue(found.alias, changes[action](found.value));
   }
 
+  #moveBlock(blockKey: string, targetKey: string, position: DropPosition) {
+    const found = findBlock(this.#visibleValues(), blockKey);
+    if (found) {
+      this.#setValue(found.alias, moveBlockTo(found.value, blockKey, targetKey, position));
+    }
+  }
+
   /** Puts back every value that differs from a snapshot taken by the history. */
   #restore(snapshot?: Array<DocumentValue>) {
     if (!snapshot) {
@@ -517,6 +526,11 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
       case "block-action":
         if (editable) {
           this.#runBlockAction(message.action, message.blockKey);
+        }
+        break;
+      case "block-move":
+        if (editable) {
+          this.#moveBlock(message.blockKey, message.targetKey, message.position);
         }
         break;
       case "undo":

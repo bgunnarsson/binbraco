@@ -123,12 +123,13 @@ render (see Text below).
 | `text-input` | `target`, `text: string` | Each change while plain text is edited in place, and the original text on Escape |
 | `text-edit-end` | none | Editing in place has ended |
 | `block-action` | `action`, `blockKey: string` | A toolbar button. `action` is `up`, `down`, `duplicate`, `remove`, `add-above` or `add-below` |
+| `block-move` | `blockKey`, `targetKey: string`, `position: "before" \| "after"` | A block dragged by its handle and dropped beside another. Only a target in the same list moves it |
 | `undo`, `redo` | none | Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z on the page |
 | `rendered` | `seq: number`, `ok: boolean` | The render with this sequence number has finished, or failed |
 | `inspected` | `issues: PageIssue[]`, `changes: PageChange[] \| null` | Results of an `inspect`. `changes` is `null` when the published page could not be fetched |
 
 A target's `blockKey` is the block the click was in; its `alias` is the field, or absent when the
-click was on the block itself. The backoffice ignores `text-input` and `block-action` from a page
+click was on the block itself. The backoffice ignores `text-input`, `block-action` and `block-move` from a page
 whose user may not update the document, whatever the page sent.
 
 ```ts

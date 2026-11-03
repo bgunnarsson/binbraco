@@ -105,6 +105,30 @@ describe("the page client", () => {
     expect(outline.style.display).toBe("block");
   });
 
+  it("moves a block dragged by its handle beside the block it is dropped on, but never into itself", () => {
+    const { page, window, deliver, sent } = open('<div data-binbraco-block="a"><div data-binbraco-block="inner"></div></div><div data-binbraco-block="b"></div>');
+    deliver({ type: "connected", state: state([], { blocks: ["a", "inner", "b"] }) });
+    const block = (key: string) => page.querySelector(`[data-binbraco-block="${key}"]`)!;
+    block("b").getBoundingClientRect = () => ({ top: 100, bottom: 200, left: 0, right: 100, width: 100, height: 100 }) as DOMRect;
+    const pointer = (type: string, y: number) =>
+      handle.dispatchEvent(new window.PointerEvent(type, { bubbles: true, cancelable: true, clientX: 10, clientY: y, pointerId: 1 }) as unknown as Event);
+    const handle = page.querySelector<HTMLElement>("[data-binbraco-drag]")!;
+    handle.setPointerCapture = () => {};
+    let under = "inner";
+    page.elementFromPoint = () => block(under);
+
+    block("a").dispatchEvent(new window.MouseEvent("mouseover", { bubbles: true }) as unknown as Event);
+    pointer("pointerdown", 0);
+    pointer("pointermove", 0);
+    expect(page.querySelector<HTMLElement>("[data-binbraco-drop]")!.style.display).toBe("none");
+    under = "b";
+    pointer("pointermove", 180);
+    expect(page.querySelector<HTMLElement>("[data-binbraco-drop]")!.style.top).toBe("200px");
+    pointer("pointerup", 180);
+
+    expect(sent()).toContainEqual(expect.objectContaining({ type: "block-move", blockKey: "a", targetKey: "b", position: "after" }));
+  });
+
   it("patches pushed text changes into the page without replacing its nodes", () => {
     const { page, deliver } = open('<h1 data-binbraco-field="title">Home</h1>');
     const node = page.querySelector("h1")!.firstChild;

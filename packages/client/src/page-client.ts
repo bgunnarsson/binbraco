@@ -140,6 +140,7 @@ export function connectPage(page: Document, { backoffice, capabilities, render }
     onTextEditEnd: () => send({ type: "text-edit-end" }),
     canEditBlock: (blockKey) => state.blocks.includes(blockKey),
     onBlockAction: (action, blockKey) => send({ type: "block-action", action, blockKey }),
+    onBlockMove: (blockKey, targetKey, position) => send({ type: "block-move", blockKey, targetKey, position }),
     onUndo: () => send({ type: "undo" }),
     onRedo: () => send({ type: "redo" }),
   });

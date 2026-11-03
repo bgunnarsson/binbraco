@@ -4,7 +4,6 @@ What the Visual tab does not do yet, most significant first.
 
 ## Editing
 
-- **Blocks move with buttons, not by dragging.**
 - **Validation errors show only in the form.**
 - **Fragments a page loads itself have no markers.** A form or `bin-get` that fetches HTML from the
   CMS asks without the session, so what it loads renders as the public site does.
@@ -46,6 +45,7 @@ What the Visual tab does not do yet, most significant first.
 - Block Grid, Single Block and nested blocks: their values are unit tested, but the sample site has
   none, so opening a block in a grid area or inside another block, and adding beside one, has not
   been run in the backoffice
+- Dragging a block by its handle: unit tested with a stubbed pointer, not dragged in a browser
 - Close on a block opened from the preview putting back its content and settings: not run
 - A refresh keeping script-built content, script-submitted forms and the redirect notice: unit
   tested, not run against eimskip

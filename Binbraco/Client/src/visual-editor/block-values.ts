@@ -182,6 +182,20 @@ export function moveBlock(value: BlockValue, blockKey: string, offset: number): 
   }) ?? owner) ?? value;
 }
 
+/** Moves a block beside another in the same list. A target anywhere else leaves the value as it was. */
+export function moveBlockTo(value: BlockValue, blockKey: string, targetKey: string, position: "before" | "after"): BlockValue {
+  return changeOwner(value, blockKey, (owner) => changeLayout(owner, blockKey, (entries, from) => {
+    const rest = entries.filter((_, index) => index !== from);
+    const target = rest.findIndex((entry) => entry.contentKey === targetKey);
+    if (target === -1) {
+      return entries;
+    }
+
+    const to = position === "before" ? target : target + 1;
+    return [...rest.slice(0, to), entries[from], ...rest.slice(to)];
+  }) ?? owner) ?? value;
+}
+
 /** Removes a block with its settings and exposure, and with the blocks in its areas. */
 export function removeBlock(value: BlockValue, blockKey: string): BlockValue {
   return changeOwner(value, blockKey, (owner) => {

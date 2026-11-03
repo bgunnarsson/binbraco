@@ -15,10 +15,11 @@ export type Capability = "rich-text" | "dictionary" | "changes" | "reload";
 export type FrameTarget = { blockKey?: string; alias?: string };
 export type FieldValue = { blockKey?: string; alias: string; value: string };
 export type BlockAction = "up" | "down" | "duplicate" | "add-above" | "add-below" | "remove";
+export type DropPosition = "before" | "after";
 
 /** What can be edited on the page, pushed on every value change so the page can answer clicks itself. */
 export type EditorState = {
-  /** Plain text values, on the document and in its top-level blocks. */
+  /** Plain text values, on the document and in its blocks. */
   texts: Array<FieldValue>;
   /** Rich text markup that may be edited in place. Empty unless the page has "rich-text". */
   markup: Array<FieldValue>;
@@ -38,6 +39,8 @@ export type PageMessage =
   | { type: "text-input"; target: FrameTarget; text: string }
   | { type: "text-edit-end" }
   | { type: "block-action"; action: BlockAction; blockKey: string }
+  /** A block dragged by its handle and dropped beside another. Only a drop in the same list moves it. */
+  | { type: "block-move"; blockKey: string; targetKey: string; position: DropPosition }
   | { type: "undo" }
   | { type: "redo" }
   | { type: "rendered"; seq: number; ok: boolean }
