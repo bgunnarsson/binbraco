@@ -9,4 +9,5 @@ export const OUTLINE_ATTRIBUTE = "data-binbraco-outline";
 export const ADD_ATTRIBUTE = "data-binbraco-add";
 export const DRAG_ATTRIBUTE = "data-binbraco-drag";
 export const DROP_ATTRIBUTE = "data-binbraco-drop";
+export const INVALID_ATTRIBUTE = "data-binbraco-invalid";
 export const ID_ATTRIBUTE = "data-binbraco-id";

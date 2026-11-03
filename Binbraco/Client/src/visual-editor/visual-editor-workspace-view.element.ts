@@ -22,6 +22,7 @@ import { umbExtensionsRegistry } from "@umbraco-cms/backoffice/extension-registr
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UmbMediaUrlRepository } from "@umbraco-cms/backoffice/media";
 import { UMB_PROPERTY_DATASET_CONTEXT } from "@umbraco-cms/backoffice/property";
+import { UMB_VALIDATION_CONTEXT } from "@umbraco-cms/backoffice/validation";
 import type { ManifestWorkspaceView } from "@umbraco-cms/backoffice/workspace";
 import { UmbVariantId } from "@umbraco-cms/backoffice/variant";
 import { UmbTiptapRteContext, type Editor } from "@umbraco-cms/backoffice/tiptap";
@@ -52,6 +53,7 @@ import { mediaReferences } from "./media-fields.js";
 import { createRichTextEditor, findBlockDataType, loadRichTextConfiguration, type RichTextConfiguration } from "./rich-text-editor.js";
 import { placeToolbar } from "./preview-frame.js";
 import { RenderQueue, type Render } from "./render-queue.js";
+import { validationTargets } from "./validation-targets.js";
 
 const REFRESH_DELAY = 250;
 /** How long a page that reloaded to render has to say hello once loaded, before it counts as failed. */
@@ -115,6 +117,7 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
   #mediaUrls = new UmbMediaUrlRepository(this);
   #mediaPaths = new Map<string, string>();
   #richTextContext = new UmbTiptapRteContext(this);
+  #invalid: Array<FrameTarget> = [];
 
   @state() private _form?: HTMLElement;
   @state() private _frameUrl?: string;
@@ -149,6 +152,13 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
         this.#pushState();
         this.#scheduleRefresh();
       }, "values");
+    });
+
+    this.consumeContext(UMB_VALIDATION_CONTEXT, (validation) => {
+      this.observe(validation?.messages.messages, (messages) => {
+        this.#invalid = validationTargets((messages ?? []).map(({ path }) => path), this.#variantId.culture);
+        this.#post({ type: "invalid", targets: this.#invalid });
+      }, "validation");
     });
 
     this.addEventListener("keydown", this.#onKeydown);
@@ -569,6 +579,7 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
       this._message = undefined;
     }
     this.#post({ type: "connected", state: this.#editorState() });
+    this.#post({ type: "invalid", targets: this.#invalid });
     this.#sendRender(this.#renders.next());
     this.#inspect();
   }

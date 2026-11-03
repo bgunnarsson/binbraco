@@ -4,7 +4,8 @@ What the Visual tab does not do yet, most significant first.
 
 ## Editing
 
-- **Validation errors show only in the form.**
+- **Validation messages are outlined on the page, not written there.** A field or block with a
+  message is outlined in red, and the message itself is read in the form.
 - **Fragments a page loads itself have no markers.** A form or `bin-get` that fetches HTML from the
   CMS asks without the session, so what it loads renders as the public site does.
 - **Uploads and image croppers show the saved value until saved.** Converting them early would move
@@ -45,6 +46,8 @@ What the Visual tab does not do yet, most significant first.
 - Block Grid, Single Block and nested blocks: their values are unit tested, but the sample site has
   none, so opening a block in a grid area or inside another block, and adding beside one, has not
   been run in the backoffice
+- Validation outlines: the message paths are unit tested against Umbraco's format, but no save with
+  an invalid value has been run
 - Dragging a block by its handle: unit tested with a stubbed pointer, not dragged in a browser
 - Close on a block opened from the preview putting back its content and settings: not run
 - A refresh keeping script-built content, script-submitted forms and the redirect notice: unit

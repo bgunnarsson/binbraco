@@ -8,6 +8,7 @@ import { addBlockAfter, addBlockBefore, revealField, showBlock, tabMark } from "
 import { mediaReferences } from "./media-fields.js";
 import { placeToolbar } from "./preview-frame.js";
 import { RenderQueue } from "./render-queue.js";
+import { validationTargets } from "./validation-targets.js";
 
 vi.mock("@umbraco-cms/backoffice/id", () => {
   let id = 0;
@@ -450,5 +451,24 @@ describe("form tabs", () => {
     await revealField(form, "bannerTitle");
     expect((property.shadowRoot ?? document).activeElement).toBe(input);
     form.remove();
+  });
+});
+
+describe("validation on the page", () => {
+  it("places each message on the innermost block and its field, or on the document's field", () => {
+    const paths = [
+      "$.values[?(@.alias == 'title' && @.culture == null && @.segment == null)].value",
+      "$.values[?(@.alias == 'blocks' && @.culture == null && @.segment == null)].value.contentData[?(@.key == 'a')].values[?(@.alias == 'heading')].value",
+      "$.values[?(@.alias == 'blocks')].value.contentData[?(@.key == 'a')].values[?(@.alias == 'items')].value.contentData[?(@.key == 'b')]",
+      "$.values[?(@.alias == 'title' && @.culture == 'is' && @.segment == null)].value",
+      "$.values[?(@.alias == 'title' && @.culture == null && @.segment == null)].value",
+    ];
+
+    expect(validationTargets(paths, "en-US")).toEqual([
+      { alias: "title", blockKey: undefined },
+      { blockKey: "a", alias: "heading" },
+      { blockKey: "b", alias: undefined },
+    ]);
+    expect(validationTargets([paths[3]], "is")).toEqual([{ alias: "title", blockKey: undefined }]);
   });
 });

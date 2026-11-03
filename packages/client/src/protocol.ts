@@ -53,7 +53,9 @@ export type BackofficeMessage =
   | { type: "state"; state: EditorState }
   | { type: "render"; seq: number; url: string }
   | { type: "inspect"; publishedUrl: string | null }
-  | { type: "show"; elementId: string };
+  | { type: "show"; elementId: string }
+  /** The fields and blocks the document's validation has messages for, all of them each time. */
+  | { type: "invalid"; targets: Array<FrameTarget> };
 
 /** Every message carries the version it was written for, so a mismatch is seen rather than misread. */
 export type Envelope<T> = T & { binbraco: number };

@@ -146,6 +146,7 @@ type PageChange = { kind: "added" | "changed" | "moved" | "removed"; label: stri
 | `render` | `seq: number`, `url: string` | The draft has changed: re-render. `url` is the page's preview URL; for a headless page, its frame URL without the ticket |
 | `inspect` | `publishedUrl: string \| null` | Run Page Check and find images. With a URL, also compare with the published page there and mark the differences; with `null`, clear the marks |
 | `show` | `elementId: string` | Scroll to and flash the element a panel item points at |
+| `invalid` | `targets: FrameTarget[]` | Every field and block the document's validation has a message for, in this editor's language. The page outlines them, and again after each render |
 
 ## Rendering
 

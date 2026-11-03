@@ -6,6 +6,7 @@ import {
   DRAG_ATTRIBUTE,
   DROP_ATTRIBUTE,
   FIELD_ATTRIBUTE,
+  INVALID_ATTRIBUTE,
   MEDIA_ATTRIBUTE,
   OUTLINE_ATTRIBUTE,
   TOOLBAR_ATTRIBUTE,
@@ -57,6 +58,7 @@ const FRAME_STYLES = `
   [${DICTIONARY_ATTRIBUTE}]:hover { outline: 2px dashed #c98a00; outline-offset: 2px; }
   .tiptap { white-space: pre-wrap; }
   [contenteditable] { cursor: text; outline: 2px solid #3544b1 !important; outline-offset: 2px; }
+  [${INVALID_ATTRIBUTE}] { outline: 2px solid #d42054 !important; outline-offset: 2px; }
   [${CHANGE_ATTRIBUTE}] { outline-offset: 2px; }
   [${CHANGE_ATTRIBUTE}="added"] { outline: 2px solid #1b8a4b; }
   [${CHANGE_ATTRIBUTE}="changed"] { outline: 2px solid #c98a00; }
@@ -482,6 +484,24 @@ export function patchText(page: Document, changes: Array<TextChange>) {
         write(node, known, known.rendered);
       } else if (node.nodeValue?.trim() === before.trim()) {
         write(node, remember(node, before), after);
+      }
+    }
+  }
+}
+
+/** Outlines what validation has messages for: a field, in its block or on the document, or a whole block. */
+export function markInvalid(page: Document, targets: ReadonlyArray<FrameTarget>) {
+  for (const element of page.querySelectorAll(`[${INVALID_ATTRIBUTE}]`)) {
+    element.removeAttribute(INVALID_ATTRIBUTE);
+  }
+
+  for (const { blockKey, alias } of targets) {
+    const scope = blockKey ? `[${BLOCK_ATTRIBUTE}="${blockKey}"]` : "";
+    const selector = alias ? `${scope} [${FIELD_ATTRIBUTE}="${alias}"], ${scope} [${MEDIA_ATTRIBUTE}="${alias}"]` : scope;
+    const block = blockKey ? page.querySelector(scope) : null;
+    for (const element of page.querySelectorAll(selector)) {
+      if (!alias || element.closest(`[${BLOCK_ATTRIBUTE}]`) === block) {
+        element.setAttribute(INVALID_ATTRIBUTE, "");
       }
     }
   }

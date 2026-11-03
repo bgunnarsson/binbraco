@@ -3,7 +3,7 @@ import { fetchPage } from "./fetch-page.js";
 import { clearMedia, markMedia } from "./media-fields.js";
 import { comparePages, type PageChange } from "./page-changes.js";
 import { checkPage } from "./page-check.js";
-import { clearChanges, connectFrame, markChanges, patchText, showElement, type TextChange } from "./page-frame.js";
+import { clearChanges, connectFrame, markChanges, markInvalid, patchText, showElement, type TextChange } from "./page-frame.js";
 import {
   envelope,
   PROTOCOL_VERSION,
@@ -52,6 +52,7 @@ export function changedTexts(previous: ReadonlyArray<FieldValue>, current: Reado
 export function connectPage(page: Document, { backoffice, capabilities, render }: PageOptions) {
   const view = page.defaultView!;
   let state: EditorState = { texts: [], markup: [], blocks: [], media: [] };
+  let invalid: Array<FrameTarget> = [];
   let latestRender = 0;
   let rendering: AbortController | undefined;
   let inspecting: AbortController | undefined;
@@ -91,11 +92,13 @@ export function connectPage(page: Document, { backoffice, capabilities, render }
     }
 
     if (seq === latestRender) {
+      // A render puts back the server's attributes, so the outlines go on again.
+      markInvalid(page, invalid);
       send({ type: "rendered", seq, ok });
     }
   };
 
-  /** Compares without media markers, because only the draft has them and they would read as changes. */
+  /** Compares without media markers and outlines, because only the draft has them and they would read as changes. */
   const inspect = async (publishedUrl: string | null) => {
     inspecting?.abort();
     const abort = (inspecting = new AbortController());
@@ -116,12 +119,14 @@ export function connectPage(page: Document, { backoffice, capabilities, render }
     const issues = checkPage(page);
     clearMedia(page);
     clearChanges(page);
+    markInvalid(page, []);
     let changes: Array<PageChange> | null = failed ? null : [];
     if (published) {
       changes = comparePages(page, published);
       markChanges(page, changes);
     }
     markMedia(page, state.media);
+    markInvalid(page, invalid);
     send({ type: "inspected", issues, changes });
   };
 
@@ -166,6 +171,10 @@ export function connectPage(page: Document, { backoffice, capabilities, render }
         break;
       case "show":
         showElement(page, message.elementId);
+        break;
+      case "invalid":
+        invalid = message.targets;
+        markInvalid(page, invalid);
         break;
     }
   });

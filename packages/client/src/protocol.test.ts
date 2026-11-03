@@ -129,6 +129,19 @@ describe("the page client", () => {
     expect(sent()).toContainEqual(expect.objectContaining({ type: "block-move", blockKey: "a", targetKey: "b", position: "after" }));
   });
 
+  it("outlines what validation has messages for, and only in the scope it names", () => {
+    const { page, deliver } = open(
+      '<h1 data-binbraco-field="title">Home</h1><div data-binbraco-block="a"><h2 data-binbraco-field="title">A</h2></div><div data-binbraco-block="b"></div>',
+    );
+    const invalid = () => [...page.querySelectorAll("[data-binbraco-invalid]")].map((element) => element.textContent || element.getAttribute("data-binbraco-block"));
+
+    deliver({ type: "invalid", targets: [{ blockKey: "a", alias: "title" }, { blockKey: "b" }] });
+    expect(invalid()).toEqual(["A", "b"]);
+
+    deliver({ type: "invalid", targets: [{ alias: "title" }] });
+    expect(invalid()).toEqual(["Home"]);
+  });
+
   it("patches pushed text changes into the page without replacing its nodes", () => {
     const { page, deliver } = open('<h1 data-binbraco-field="title">Home</h1>');
     const node = page.querySelector("h1")!.firstChild;
