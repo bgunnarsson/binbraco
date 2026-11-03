@@ -462,7 +462,7 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
         await this.updateComplete;
       }
       await showField(this._form, this.#workspace?.structure, alias);
-      revealField(this._form, alias);
+      await revealField(this._form, alias);
     }
   }
 

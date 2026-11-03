@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
+import type { UmbPropertyElement } from "@umbraco-cms/backoffice/property";
 import { describe, expect, it, vi } from "vitest";
 import { blockField, blockProperty, changedTexts, duplicateBlock, editableMarkup, findBlock, moveBlock, removeBlock, setBlockField, type BlockListValue } from "./block-values.js";
 import { editDictionaryItem, type DictionaryEditSteps } from "./dictionary-edit.js";
 import { EditHistory } from "./edit-history.js";
-import { addBlockAfter, addBlockBefore, showBlock, tabMark } from "./form-navigation.js";
+import { addBlockAfter, addBlockBefore, revealField, showBlock, tabMark } from "./form-navigation.js";
 import { MEDIA_ATTRIBUTE, clearMedia, markMedia, mediaReferences } from "./media-fields.js";
 import { comparePages } from "./page-changes.js";
 import { checkPage } from "./page-check.js";
@@ -506,5 +507,20 @@ describe("form tabs", () => {
 
     await showBlock(form, structure, "a", "blocks");
     expect(click).toHaveBeenCalledOnce();
+  });
+
+  it("puts the cursor in a field whose input renders after the property", async () => {
+    const form = document.createElement("div");
+    document.body.append(form);
+    const property = document.createElement("umb-property") as UmbPropertyElement;
+    property.alias = "bannerTitle";
+    form.append(property);
+
+    const input = document.createElement("input");
+    requestAnimationFrame(() => (property.shadowRoot ?? property).append(input));
+
+    await revealField(form, "bannerTitle");
+    expect((property.shadowRoot ?? document).activeElement).toBe(input);
+    form.remove();
   });
 });

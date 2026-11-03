@@ -28,8 +28,6 @@ What the Visual tab does not do yet, most significant first.
 
 ## Not tested
 
-- Switching form tabs from the preview: a click on a field or block on another tab, and on a field
-  on another tab of a block's modal, has only run against a stand-in form in the unit tests
 - Multi-language documents
 - Users with restricted permissions: only an admin has been tried
 - Rich text edits and swapping media in the preview

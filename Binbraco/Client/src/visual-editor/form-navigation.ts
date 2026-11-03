@@ -30,15 +30,18 @@ function findProperty(root: ParentNode, alias: string) {
   return findDeep(root, (element) => element instanceof UmbPropertyElement && element.alias === alias);
 }
 
-/** Brings a property into view and puts the cursor in it, if it has an input. */
-function revealProperty(property: HTMLElement) {
+/**
+ * Brings a property into view and puts the cursor in it, if it has an input. On a tab that has just been
+ * switched to, the property renders a frame or two before its editor's input, so the input is waited for.
+ */
+async function revealProperty(property: HTMLElement) {
   property.scrollIntoView({ behavior: "smooth", block: "center" });
   property.animate(
     [{ backgroundColor: "var(--uui-color-focus)" }, { backgroundColor: "transparent" }],
     { duration: 900, easing: "ease-out" },
   );
 
-  const input = findDeep(property.shadowRoot ?? property, (element) => element.matches("input, textarea, select, [contenteditable=true]"));
+  const input = await waitFor(() => findDeep(property.shadowRoot ?? property, (element) => element.matches("input, textarea, select, [contenteditable=true]")));
   input?.focus({ preventScroll: true });
 }
 
@@ -104,10 +107,10 @@ export async function showBlock(form: HTMLElement, structure: FormStructure | un
   await findOnTab(form.shadowRoot ?? form, structure, alias, () => findEntry(form, blockKey));
 }
 
-export function revealField(form: HTMLElement, alias: string) {
+export async function revealField(form: HTMLElement, alias: string) {
   const property = findProperty(form.shadowRoot ?? form, alias);
   if (property) {
-    revealProperty(property);
+    await revealProperty(property);
   }
 }
 
@@ -199,7 +202,7 @@ function prepareModal(alias?: string) {
 
       const property = alias ? await findOnTab(modals, context?.content.structure, alias, () => findProperty(modals, alias)) : undefined;
       if (property) {
-        revealProperty(property);
+        await revealProperty(property);
       }
     });
     workspace.hostConnected();
