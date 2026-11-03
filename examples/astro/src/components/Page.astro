@@ -1,0 +1,45 @@
+---
+import { bbField } from "@binbraco/client";
+import { fetchItems, type BlockList, type Item, type Media } from "../delivery";
+import Blocks from "./Blocks.astro";
+import { ProjectGrid } from "./ProjectGrid";
+
+type Project = Item<{ summary?: string; location?: string; year?: number; sector?: string; image?: Media; blocks?: BlockList }>;
+type ProjectList = Item<{ heading?: string; intro?: string }>;
+
+/** The document by its type, marked as the Razor views mark it. */
+type Props = { page: Item };
+
+const { page } = Astro.props;
+const project = page as Project;
+const list = page as ProjectList;
+// A list's projects are published content; only its own fields are the draft's.
+const projects = page.contentType === "projectList" ? await fetchItems(`fetch=children:${page.id}`).catch(() => []) : [];
+---
+{page.contentType === "project" ? (
+    <article>
+        <section class="section">
+            <h1>{project.name}</h1>
+            <p {...bbField("summary", project)} class="lead">{project.properties.summary}</p>
+            <dl class="facts">
+                <div {...bbField("location", project)}><dt>Location</dt><dd>{project.properties.location}</dd></div>
+                <div {...bbField("year", project)}><dt>Completed</dt><dd>{project.properties.year}</dd></div>
+                <div {...bbField("sector", project)}><dt>Sector</dt><dd>{project.properties.sector}</dd></div>
+            </dl>
+        </section>
+        <img {...bbField("image", project)} class="wide-image" src={project.properties.image?.[0]?.url} alt="" />
+        <div {...bbField("blocks", project)}>
+            <Blocks blocks={project.properties.blocks} />
+        </div>
+    </article>
+) : page.contentType === "projectList" ? (
+    <section class="section">
+        <h1 {...bbField("heading", list)}>{list.properties.heading}</h1>
+        <p {...bbField("intro", list)} class="lead">{list.properties.intro}</p>
+        <ProjectGrid client:load projects={projects} filter />
+    </section>
+) : (
+    <div {...bbField("blocks", page)}>
+        <Blocks blocks={page.properties.blocks as BlockList} />
+    </div>
+)}

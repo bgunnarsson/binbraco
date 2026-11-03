@@ -1,0 +1,86 @@
+---
+import { bbBlock, bbField } from "@binbraco/client";
+import { fetchItems, type BlockList, type Item, type Media } from "../delivery";
+import { ProjectGrid } from "./ProjectGrid";
+
+type Block = Item<{
+  eyebrow?: string;
+  heading?: string;
+  lead?: string;
+  image?: Media;
+  body?: { markup: string } | null;
+  quote?: string;
+  attribution?: string;
+  buttonLabel?: string;
+  buttonUrl?: string;
+  caption?: string;
+}>;
+
+type Props = { blocks?: BlockList };
+
+const items = (Astro.props.blocks?.items ?? []).map(({ content }) => content as Block);
+// The projects shown are published content, like the Razor view's.
+const projects = items.some((block) => block.contentType === "projectsBlock")
+  ? await fetchItems("fetch=descendants:/&filter=contentType:project&take=3").catch(() => [])
+  : [];
+---
+{items.length > 0 && (
+    <div class="umb-block-list">
+        {items.map((block) => {
+            const { eyebrow, heading, lead, image, body, quote, attribution, buttonLabel, buttonUrl, caption } = block.properties;
+            switch (block.contentType) {
+                case "heroBlock":
+                    return (
+                        <section {...bbBlock(block)} class="hero">
+                            <div class="hero__text">
+                                <p {...bbField("eyebrow", block)} class="hero__eyebrow">{eyebrow}</p>
+                                <h1 {...bbField("heading", block)}>{heading}</h1>
+                                <p {...bbField("lead", block)} class="lead">{lead}</p>
+                            </div>
+                            {image?.[0] && <img {...bbField("image", block)} class="hero__image" src={image[0].url} alt="" />}
+                        </section>
+                    );
+                // The body is rich text, which a headless page cannot edit in place, so a click on it opens the form.
+                case "textBlock":
+                    return (
+                        <section {...bbBlock(block)} class="section section--text">
+                            {heading && <h2 {...bbField("heading", block)}>{heading}</h2>}
+                            <div {...bbField("body", block)} set:html={body?.markup ?? ""} />
+                        </section>
+                    );
+                case "quoteBlock":
+                    return (
+                        <blockquote {...bbBlock(block)} class="quote">
+                            <p {...bbField("quote", block)}>{quote}</p>
+                            <cite {...bbField("attribution", block)}>{attribution}</cite>
+                        </blockquote>
+                    );
+                case "ctaBlock":
+                    return (
+                        <section {...bbBlock(block)} class="cta">
+                            <h2 {...bbField("heading", block)}>{heading}</h2>
+                            <a {...bbField("buttonLabel", block)} class="button" href={buttonUrl ?? "/"}>{buttonLabel}</a>
+                        </section>
+                    );
+                // The image is a CSS background, as in the Razor view, so the editor finds it on the page rather than by a marker.
+                case "imageBlock":
+                    return (
+                        <figure {...bbBlock(block)} class="figure">
+                            <style is:inline set:html={`.image-block-${block.id}::before { background-image: url("${image?.[0]?.url ?? ""}"); }`} />
+                            <div class={`wide-image wide-image--background image-block-${block.id}`} />
+                            <figcaption {...bbField("caption", block)}>{caption}</figcaption>
+                        </figure>
+                    );
+                case "projectsBlock":
+                    return (
+                        <section {...bbBlock(block)} class="section">
+                            <h2 {...bbField("heading", block)}>{heading}</h2>
+                            <ProjectGrid projects={projects} />
+                        </section>
+                    );
+                default:
+                    return null;
+            }
+        })}
+    </div>
+)}

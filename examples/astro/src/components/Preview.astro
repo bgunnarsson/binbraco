@@ -1,0 +1,16 @@
+---
+/** Connects the page to the Visual tab. Only its frame renders this, so published pages load no editor. */
+type Props = { backofficeOrigin: string };
+---
+<meta name="binbraco-backoffice" content={Astro.props.backofficeOrigin} />
+<script>
+  import { connectRendered } from "@binbraco/client";
+
+  // Page Check and found images mark elements, and React reports a mark it finds in an island it is
+  // hydrating, so the islands that hydrate on load go first.
+  const islands = [...document.querySelectorAll("astro-island[ssr][client=load]")];
+  await Promise.all(islands.map((island) => new Promise((resolve) => island.addEventListener("astro:hydrate", resolve, { once: true }))));
+
+  // Astro has no client-side refresh, so with no `render` the page reloads on each draft change.
+  connectRendered({ backofficeOrigin: document.querySelector<HTMLMetaElement>('meta[name="binbraco-backoffice"]')!.content });
+</script>

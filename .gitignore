@@ -492,3 +492,4 @@ umbraco-package-schema.json
 # Built npm packages and examples
 /packages/*/dist/
 /examples/*/dist/
+/examples/*/.astro/
