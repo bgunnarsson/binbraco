@@ -86,6 +86,38 @@ export function connect<T>(options: PreviewOptions): Preview<T> | undefined {
   return preview as Preview<T>;
 }
 
+export type RenderedOptions = {
+  /** From the grant the server read with `readPreview`, passed down to the page. */
+  backofficeOrigin: string;
+  /** Renders the page again from the server, such as `router.refresh()`, settling once the new draft shows. */
+  render(signal: AbortSignal): Promise<void>;
+};
+
+let rendered = false;
+
+/**
+ * Starts the visual editor on a page its server rendered from the draft, as Next and Astro do. The
+ * server holds the credential, so a draft change is the server's to render. Connects once per page,
+ * since a framework may run the caller's effect twice.
+ */
+export function connectRendered({ backofficeOrigin, render }: RenderedOptions) {
+  if (rendered) {
+    return;
+  }
+
+  rendered = true;
+  connectPage(document, {
+    backoffice: { window: parent, origin: backofficeOrigin },
+    capabilities: [],
+    render: async (_url, signal) => {
+      // Rendering replaces elements, so it waits while text is being edited; the edit's end asks again.
+      if (!document.querySelector("[contenteditable]")) {
+        await render(signal);
+      }
+    },
+  });
+}
+
 function start<T>(page: Document, found: string, { cms, query }: PreviewOptions): Preview<T> {
   const view = page.defaultView!;
   const listeners = new Set<ContentListener<T>>();

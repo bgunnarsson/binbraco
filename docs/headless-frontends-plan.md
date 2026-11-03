@@ -285,16 +285,38 @@ and renders, because Umbraco's core registers the services the package uses. Sti
 Vite comes first because it exercises the most at once: browser-only auth, late markers, and
 re-rendering without a server.
 
-- [ ] Publishable `@binbraco/client`: page client, `bbField`, `bbBlock`, ticket exchange,
+- [x] Publishable `@binbraco/client`: page client, `bbField`, `bbBlock`, ticket exchange,
       `onContentUpdated`.
-- [ ] `@binbraco/react`: `useBinbracoRefresh`.
-- [ ] `examples/vite-react` against `CMS`.
+- [x] `@binbraco/react`: became `<BinbracoPreview cms>` plus `useBinbracoContent(load, deps)`,
+      because in preview only the provider holds the credential, so the app cannot refetch the draft
+      itself.
+- [x] `examples/vite-react` against `CMS`.
 
 Exit: selecting, typing, block actions, undo and Page Check all work cross-origin.
 
+Status: done in Chromium through Playwright, on a CMS copy, with screenshots. Also checked:
+
+- The ticket is spent; reloading the frame URL elsewhere shows nothing.
+- The same app outside the frame shows published content with no markers.
+- An unpublished page renders at `/preview-<key>/`.
+
+Corrections:
+
+- `bbBlock` takes the block's `content`, not the list item.
+- A headless page needs the CMS's URL, which it takes as an option.
+- The Delivery API has no CORS, so a browser app proxies it, and its query endpoints need the
+  content index built.
+- A headless edit's session response has no `url`, so the backoffice now sends `render` with the
+  framed URL minus its ticket. For a headless page, `render` means the draft changed.
+- Found images now match URL-decoded attributes, so image optimisers work.
+
 ### Phase 5: Next and Astro
 
-- [ ] Shared middleware helper for ticket exchange, cookie and `frame-ancestors`.
+- [x] Shared server helper in `@binbraco/client/server`: `enterPreview(request, cms)` spends the
+      ticket and redirects with the grant in a partitioned cookie, `readPreview(request)` reads it
+      back, and `previewHeaders(grant)` gives `frame-ancestors` and `no-store`. `connectRendered` in
+      the main entry connects a server-rendered page, given `backofficeOrigin` and a `render` that
+      settles once the new draft shows.
 - [ ] `@binbraco/react/next` and the Astro helper with frame reload and scroll restore.
 - [ ] `examples/next` and `examples/astro`.
 

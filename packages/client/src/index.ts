@@ -2,6 +2,7 @@ export * from "./attributes.js";
 export { findIdentified } from "./element-ids.js";
 export {
   connect,
+  connectRendered,
   exchangeTicket,
   fetchDraft,
   isPreview,
@@ -11,6 +12,7 @@ export {
   type Preview,
   type PreviewGrant,
   type PreviewOptions,
+  type RenderedOptions,
 } from "./headless.js";
 export { bbBlock, bbField } from "./markers.js";
 export { clearMedia, markMedia, type MediaField } from "./media-fields.js";

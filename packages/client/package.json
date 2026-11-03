@@ -8,7 +8,8 @@
   ],
   "exports": {
     ".": "./src/index.ts",
-    "./razor": "./src/razor.ts"
+    "./razor": "./src/razor.ts",
+    "./server": "./src/server.ts"
   },
   "publishConfig": {
     "exports": {
@@ -19,6 +20,10 @@
       "./razor": {
         "types": "./dist/razor.d.ts",
         "default": "./dist/razor.js"
+      },
+      "./server": {
+        "types": "./dist/server.d.ts",
+        "default": "./dist/server.js"
       }
     }
   },
