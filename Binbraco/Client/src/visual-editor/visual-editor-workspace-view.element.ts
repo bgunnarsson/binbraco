@@ -591,8 +591,9 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
       return;
     }
 
+    // A block the values don't place is looked for as a top-level entry in the form, as before nested blocks.
     const found = blockKey ? findBlock(this.#visibleValues(), blockKey) : undefined;
-    const chain = found && blockChain(found.value, blockKey!);
+    const chain = blockKey ? ((found && blockChain(found.value, blockKey)) ?? [{ blockKey }]) : undefined;
     if (chain) {
       await this.#showBlock(this._form, chain[0].blockKey);
       await openBlock(this._form, chain, alias);
