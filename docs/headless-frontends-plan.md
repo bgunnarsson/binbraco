@@ -226,34 +226,59 @@ starts first.
 
 Exit: `pnpm test` passes and the Visual tab behaves as before.
 
-Status: the 43 tests pass and the build is clean from a frozen install. The Visual tab has not been
-checked by hand yet. That check covers both panels' items scrolling to and flashing their element,
-no false Changes after Page Check has run, the items still working after a refresh, block tools, text
-and rich text in place, dictionary items, blocked links, Ctrl/Cmd+Z and found images.
+Status: done. The Visual tab was driven in Playwright after phase 2, which replaced this phase's
+wiring, so that run covers both.
 
 ### Phase 2: Razor on the protocol
 
-- [ ] Write `docs/frontend-protocol.md`.
-- [ ] Add typed messages, versioning, the handshake and capabilities.
-- [ ] Build the page client as a second entry with no `@umbraco` imports, injected on frame load.
-- [ ] Add pushed editable state in place of the synchronous handlers.
-- [ ] Move refresh into the page client, with sequence numbers so a stale render is dropped.
-- [ ] Apply the React-safe text changes, including the single-Text-node rule and the write-back.
-- [ ] Add a `MutationObserver` over children, `src` and `srcset` that re-runs marking.
+- [x] Write `docs/frontend-protocol.md`.
+- [x] Add typed messages, versioning, the handshake and capabilities.
+- [x] Build the page client as a second entry with no `@umbraco` imports, injected on frame load.
+- [x] Add pushed editable state in place of the synchronous handlers.
+- [x] Move refresh into the page client, with sequence numbers so a stale render is dropped.
+- [x] Apply the React-safe text changes, including the single-Text-node rule and the write-back.
+- [x] Add a `MutationObserver` over children, `src` and `srcset` that re-runs marking.
 
 Exit: every Visual tab feature checked by hand on this repo's `CMS` and on Eimskip, then released.
 
+Status: 64 tests pass and the build is clean. The Visual tab was driven in Playwright on a copy of
+this repo's `CMS`. That run covered the handshake, block tools, undo and redo, text in place with
+Escape, live typing, rich text, Page Check, Changes, dictionary clicks, found images, ignored
+foreign frames and a version mismatch. Still open:
+
+- A person checking it in a real backoffice.
+- Eimskip.
+- A read-only user.
+- A real dictionary item.
+- An image found only through a CSS background.
+
+Changes it made:
+
+- Plain text is edited in place only when the element is a single Text node matching the stored
+  value; anything else opens the form.
+- Changes appears only after the handshake.
+- A Razor refresh no longer nests `<body>` in `<body>`, a bug that predates this plan.
+
 ### Phase 3: CMS side
 
-- [ ] Add `Binbraco:Frontends` and skip the template check for configured roots.
-- [ ] Add tickets, the exchange endpoint and read credentials in the session store.
-- [ ] Add the preview content endpoint with stamping, and CORS scoped to it, with the request setup
+- [x] Add `Binbraco:Frontends` and skip the template check for configured roots.
+- [x] Add tickets, the exchange endpoint and read credentials in the session store.
+- [x] Add the preview content endpoint with stamping, and CORS scoped to it, with the request setup
       listed under Draft access.
-- [ ] Reference `Umbraco.Cms.Api.Delivery`, and call `.AddDeliveryApi()` in this repo's `CMS`.
-- [ ] Build the frame URL from the frontend and `route.path`.
+- [x] Reference `Umbraco.Cms.Api.Delivery`, and call `.AddDeliveryApi()` in this repo's `CMS`.
+- [x] Build the frame URL from the frontend and `route.path`.
 
 Exit: tests cover a replayed ticket, an expired ticket, a wrong origin and a read-only user; `curl`
 returns draft values with no backoffice session.
+
+Status: done; the contract is in `docs/preview-api.md`. The session request takes `frame: true` so a
+ticket is only minted when the frame loads. A site that never calls `.AddDeliveryApi()` still starts
+and renders, because Umbraco's core registers the services the package uses. Still open:
+
+- An unpublished document's `/preview-<key>/` path at runtime.
+- CORS from a real browser rather than `curl`.
+- **The backoffice origin behind a reverse proxy.** It comes from `Request.Scheme` and
+  `Request.Host`, so the host needs forwarded headers.
 
 ### Phase 4: Vite + React
 
