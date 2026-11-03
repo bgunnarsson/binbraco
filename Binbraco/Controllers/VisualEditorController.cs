@@ -4,7 +4,10 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Umbraco.Cms.Core.Actions;
+using Umbraco.Cms.Core.DeliveryApi;
 using Umbraco.Cms.Core.Models;
+using Umbraco.Cms.Core.Models.PublishedContent;
+using Umbraco.Cms.Core.PublishedCache;
 using Umbraco.Cms.Core.Security;
 using Umbraco.Cms.Core.Security.Authorization;
 using Umbraco.Cms.Core.Services;
@@ -19,7 +22,10 @@ namespace Binbraco.Controllers
         IBackOfficeSecurityAccessor backOfficeSecurityAccessor,
         IContentEditingService contentEditingService,
         VisualEditorSessionFactory sessionFactory,
-        VisualEditorSessionStore sessionStore) : BinbracoApiControllerBase
+        VisualEditorSessionStore sessionStore,
+        VisualEditorFrontends frontends,
+        IPublishedContentCache contentCache,
+        IApiContentRouteBuilder routeBuilder) : BinbracoApiControllerBase
     {
         [HttpPost("visual-editor/sessions")]
         [ProducesResponseType<CreateVisualEditorSessionResponse>(StatusCodes.Status200OK)]
@@ -42,7 +48,8 @@ namespace Binbraco.Controllers
                 return NotFound();
             }
 
-            if (content.TemplateId is null)
+            FrontendOptions? frontend = frontends.For(content.Key);
+            if (frontend is null && content.TemplateId is null)
             {
                 return Conflict();
             }
@@ -62,10 +69,38 @@ namespace Binbraco.Controllers
                 update.Succeeded ? request.Values : []);
             string token = sessionStore.Store(backOfficeSecurityAccessor.BackOfficeSecurity!.CurrentUser!.Key, session);
 
+            if (frontend is not null)
+            {
+                string? frameUrl = null;
+                if (request.Frame)
+                {
+                    if (await FramePathAsync(content.Key, request.Culture) is not { } path)
+                    {
+                        return Conflict();
+                    }
+
+                    string ticket = sessionStore.CreateTicket(token, $"{Request.Scheme}://{Request.Host}");
+                    frameUrl = VisualEditorFrontends.FrameUrl(frontend, path, ticket);
+                }
+
+                return Ok(new CreateVisualEditorSessionResponse(frameUrl, null, VisualEditorFrontends.Origin(frontend.Url)));
+            }
+
             string url = $"/?{Constants.VisualEditorTokenParameter}={token}";
             string? publishedUrl = content.Published ? $"{url}&{Constants.VisualEditorPublishedParameter}=true" : null;
 
-            return Ok(new CreateVisualEditorSessionResponse(url, publishedUrl));
+            return Ok(new CreateVisualEditorSessionResponse(url, publishedUrl, null));
+        }
+
+        /// <summary>
+        /// The path the frontend would serve the document at, built as the Delivery API builds
+        /// <c>route.path</c> in preview, so an unpublished document gets <c>/preview-{key}/</c>.
+        /// </summary>
+        private async Task<string?> FramePathAsync(Guid documentKey, string? culture)
+        {
+            HttpContext.Items[Constants.VisualEditorPreviewItem] = true;
+            IPublishedContent? draft = await contentCache.GetByIdAsync(documentKey, preview: true);
+            return draft is null ? null : routeBuilder.Build(draft, culture)?.Path;
         }
 
         /// <summary>Keeps the browser's pass, because its open frames are using it.</summary>
@@ -96,7 +131,18 @@ namespace Binbraco.Controllers
         public required string Name { get; init; }
 
         public required IReadOnlyList<VisualEditorPropertyValue> Values { get; init; }
+
+        /// <summary>
+        /// Asks for a headless frontend's frame URL, which spends a single-use ticket on it. The
+        /// backoffice asks only when it loads the frame, not on every edit. Razor ignores it.
+        /// </summary>
+        public bool Frame { get; init; }
     }
 
-    public sealed record CreateVisualEditorSessionResponse(string Url, string? PublishedUrl);
+    /// <param name="Url">
+    /// The frame URL. For a headless frontend it is present only when <see cref="CreateVisualEditorSessionRequest.Frame"/> asked for it.
+    /// </param>
+    /// <param name="PublishedUrl">The live version, for Changes; Razor only.</param>
+    /// <param name="FrontendOrigin">The headless frontend's origin, the only target for messages to the frame; null for Razor.</param>
+    public sealed record CreateVisualEditorSessionResponse(string? Url, string? PublishedUrl, string? FrontendOrigin);
 }
