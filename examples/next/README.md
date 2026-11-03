@@ -38,6 +38,11 @@ sets `X-Forwarded-Proto`, because the backoffice cannot frame an HTTP page.
 | `app/layout.tsx` | `BinbracoPreview` connects the frame to the Visual tab and calls `router.refresh()` when the draft changes |
 | `next.config.ts` | Serves the CMS's stylesheet and media from the site's origin |
 
+The cookie is partitioned by the backoffice's site, so it keeps the preview inside the frame only
+when the site is on another site than the backoffice. With both on `localhost`, as here, or on one
+registrable domain, the editor's own browser also sends it to the site opened in a tab, which then
+shows the draft until the session expires.
+
 Markers come from `bbField` and `bbBlock`, which add attributes only to the draft's stamped
 objects, so published pages have none. Navigation and project lists are always published content,
 as on the Razor site.
