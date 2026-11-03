@@ -29,10 +29,12 @@ What the Visual tab does not do yet, most significant first.
 - **An edit inside script-built content resets it.** A refresh leaves alone whatever the server
   renders as it did last time, but an element whose own markup changed goes back to the server's, and
   inline scripts don't run again. A site that needs to mount it again can do so on `binbraco:rendered`.
-- **A document that redirects previews somewhere else.** Umbraco follows `umbracoRedirect` before
-  the template renders, so the frame shows the target, and a target on another domain loads that site.
-  Eimskip's `AR_Frontpage` opens `www.eimskip.com` in production. Its `Redirect` template pages leave
-  the preview URL the same way.
+- **A page that redirects with script or a meta refresh still leaves.** A redirect answer, from
+  `umbracoRedirect` or a template, shows where it would go instead, but the frame can't stop a page
+  that navigates itself once loaded. Whether eimskip's `Redirect` template pages redirect on the server
+  has not been checked.
+- **An internal redirect previews its target.** `umbracoInternalRedirectId` swaps in another document
+  before the template renders, so the frame shows that document without this one's edits.
 
 ## Not tested
 

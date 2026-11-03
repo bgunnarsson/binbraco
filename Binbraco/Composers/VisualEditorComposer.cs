@@ -1,9 +1,11 @@
 using Binbraco.VisualEditor;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Umbraco.Cms.Core.Composing;
 using Umbraco.Cms.Core.DeliveryApi;
 using Umbraco.Cms.Core.DependencyInjection;
+using Umbraco.Cms.Web.Common.ApplicationBuilder;
 using Umbraco.Extensions;
 
 namespace Binbraco.Composers;
@@ -20,6 +22,10 @@ public class VisualEditorComposer : IComposer
         builder.Services.AddSingleton<PreviewResponseFilter>();
         builder.Services.AddScoped<VisualEditorSessionFactory>();
         builder.ContentFinders().Insert<VisualEditorContentFinder>();
+        builder.Services.Configure<UmbracoPipelineOptions>(options => options.AddFilter(new UmbracoPipelineFilter(nameof(VisualEditorRedirectMiddleware))
+        {
+            PrePipeline = app => app.UseMiddleware<VisualEditorRedirectMiddleware>(),
+        }));
         DecoratePreviewService(builder.Services);
     }
 
