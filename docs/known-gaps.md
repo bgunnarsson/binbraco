@@ -11,8 +11,6 @@ What the Visual tab does not do yet, most significant first.
 - **Validation errors show only in the form.**
 - **Closing a block opened from the preview keeps its edits.** They reach the document as they are
   typed, so Close does not discard them. Undo does.
-- **Fields on another form tab are not reached.** Clicking a field in the preview does nothing if
-  its property is on a form tab that is not showing, because the tab does not switch.
 - **Nested blocks open only from the top level.** A block inside a block has no entry in the form
   until its parent is open, so clicking it does nothing.
 - **Uploads and image croppers show the saved value until saved.** Converting them early would move
@@ -30,6 +28,8 @@ What the Visual tab does not do yet, most significant first.
 
 ## Not tested
 
+- Switching form tabs from the preview: a click on a field or block on another tab, and on a field
+  on another tab of a block's modal, has only run against a stand-in form in the unit tests
 - Multi-language documents
 - Users with restricted permissions: only an admin has been tried
 - Rich text edits and swapping media in the preview

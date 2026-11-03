@@ -12,6 +12,7 @@ import { UmbTiptapRteContext, type Editor } from "@umbraco-cms/backoffice/tiptap
 import { postVisualEditorSessions } from "../api/sdk.gen.js";
 import {
   blockField,
+  blockProperty,
   changedTexts,
   duplicateBlock,
   editableMarkup,
@@ -25,7 +26,7 @@ import {
 import { dictionaryEditSteps, editDictionaryItem } from "./dictionary-edit.js";
 import { EditHistory } from "./edit-history.js";
 import { loadHidden, saveHidden, setTreeHidden, type Side } from "./focus-mode.js";
-import { addBlockAfter, addBlockBefore, openBlock, revealField } from "./form-navigation.js";
+import { addBlockAfter, addBlockBefore, openBlock, revealField, showBlock, showField } from "./form-navigation.js";
 import { clearMedia, markMedia, mediaReferences } from "./media-fields.js";
 import { comparePages, type PageChange } from "./page-changes.js";
 import { checkPage, type PageIssue } from "./page-check.js";
@@ -269,7 +270,7 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
     }
   }
 
-  #runBlockAction(action: BlockAction, blockKey: string) {
+  async #runBlockAction(action: BlockAction, blockKey: string) {
     const found = findBlock(this.#visibleValues(), blockKey);
     if (!found) {
       return;
@@ -277,6 +278,7 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
 
     if (action === "add-above" || action === "add-below") {
       if (this._form) {
+        await this.#showBlock(this._form, blockKey);
         (action === "add-above" ? addBlockBefore : addBlockAfter)(this._form, blockKey);
       }
       return;
@@ -452,14 +454,20 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
     }
 
     if (blockKey) {
+      await this.#showBlock(this._form, blockKey);
       openBlock(this._form, blockKey, alias);
     } else if (alias) {
       if (this._formHidden) {
         this.#setFormFloating(true);
         await this.updateComplete;
       }
+      await showField(this._form, this.#workspace?.structure, alias);
       revealField(this._form, alias);
     }
+  }
+
+  #showBlock(form: HTMLElement, blockKey: string) {
+    return showBlock(form, this.#workspace?.structure, blockKey, blockProperty(this.#visibleValues(), blockKey));
   }
 
   async #richTextConfiguration({ blockKey, alias }: FrameTarget) {

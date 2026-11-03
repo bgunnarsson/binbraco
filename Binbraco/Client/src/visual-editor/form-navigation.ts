@@ -1,9 +1,14 @@
 import { UMB_BLOCK_ENTRY_CONTEXT, UMB_BLOCK_WORKSPACE_CONTEXT } from "@umbraco-cms/backoffice/block";
 import { UmbContextConsumer } from "@umbraco-cms/backoffice/context-api";
+import type { UmbContentTypeStructureManager } from "@umbraco-cms/backoffice/content-type";
 import { UmbPropertyElement } from "@umbraco-cms/backoffice/property";
+import { encodeFolderName } from "@umbraco-cms/backoffice/router";
 
 const MODAL_CONTAINER = "umb-backoffice-modal-container";
-const MODAL_WAIT = 3000;
+const RENDER_WAIT = 3000;
+
+type FormStructure = Pick<UmbContentTypeStructureManager, "getPropertyStructureByAlias" | "getContentTypes">;
+type FormContainer = { id: string; name?: string | null; type: string; parent?: { id: string } | null };
 
 /** Finds the first element under root, through nested shadow roots, that matches. */
 export function findDeep(root: ParentNode, matches: (element: Element) => boolean): HTMLElement | undefined {
@@ -35,6 +40,68 @@ function revealProperty(property: HTMLElement) {
 
   const input = findDeep(property.shadowRoot ?? property, (element) => element.matches("input, textarea, select, [contenteditable=true]"));
   input?.focus({ preventScroll: true });
+}
+
+/** The data-mark of the tab showing a container: a group sits under its tab, or on the root tab. */
+export function tabMark(containers: ReadonlyArray<FormContainer>, containerId?: string | null) {
+  let container = containers.find(({ id }) => id === containerId);
+  while (container?.parent) {
+    const parentId = container.parent.id;
+    container = containers.find(({ id }) => id === parentId);
+  }
+
+  return container?.type === "Tab" ? `content-tab:tab/${encodeFolderName(container.name ?? "")}` : "content-tab:root";
+}
+
+function waitFor<T>(find: () => T | undefined) {
+  const deadline = performance.now() + RENDER_WAIT;
+
+  return new Promise<T | undefined>((resolve) => {
+    const attempt = () => {
+      const found = find();
+      if (found || performance.now() >= deadline) {
+        resolve(found);
+      } else {
+        requestAnimationFrame(attempt);
+      }
+    };
+
+    attempt();
+  });
+}
+
+/** Umbraco renders only the active tab, so what is not found may be behind the tab of the property holding it. */
+async function findOnTab<T>(root: ParentNode, structure: FormStructure | undefined, alias: string | undefined, find: () => T | undefined) {
+  const found = find();
+  if (found || !structure || !alias) {
+    return found;
+  }
+
+  const property = await structure.getPropertyStructureByAlias(alias);
+  if (!property) {
+    return undefined;
+  }
+
+  const mark = tabMark(structure.getContentTypes().flatMap((type) => type.containers ?? []), property.container?.id);
+  const tab = findDeep(root, (element) => element.getAttribute("data-mark") === mark);
+  const link = tab && findDeep(tab.shadowRoot ?? tab, (element) => element.matches("a, button"));
+  if (!link) {
+    return undefined;
+  }
+
+  link.click();
+  return waitFor(find);
+}
+
+/** Brings the form to the tab holding a property. */
+export async function showField(form: HTMLElement, structure: FormStructure | undefined, alias: string) {
+  const root = form.shadowRoot ?? form;
+  await findOnTab(root, structure, alias, () => findProperty(root, alias));
+}
+
+/** Brings the form to the tab holding a block, which is the tab of the property it belongs to. */
+export async function showBlock(form: HTMLElement, structure: FormStructure | undefined, blockKey: string, alias?: string) {
+  await findOnTab(form.shadowRoot ?? form, structure, alias, () => findEntry(form, blockKey));
 }
 
 export function revealField(form: HTMLElement, alias: string) {
@@ -96,7 +163,7 @@ function findModals() {
 
 /** The default width and backdrop of a block modal would hide the preview being edited. */
 function narrowModal() {
-  const deadline = performance.now() + MODAL_WAIT;
+  const deadline = performance.now() + RENDER_WAIT;
 
   const attempt = () => {
     const modals = findModals();
@@ -114,7 +181,7 @@ function narrowModal() {
 
 function prepareModal(alias?: string) {
   narrowModal();
-  const deadline = performance.now() + MODAL_WAIT;
+  const deadline = performance.now() + RENDER_WAIT;
 
   const attempt = () => {
     const modals = findModals();
@@ -126,16 +193,16 @@ function prepareModal(alias?: string) {
       return;
     }
 
-    const workspace = new UmbContextConsumer(anyProperty, UMB_BLOCK_WORKSPACE_CONTEXT, (context) => {
+    const workspace = new UmbContextConsumer(anyProperty, UMB_BLOCK_WORKSPACE_CONTEXT, async (context) => {
       workspace.destroy();
       context?.establishLiveSync();
+
+      const property = alias ? await findOnTab(modals, context?.content.structure, alias, () => findProperty(modals, alias)) : undefined;
+      if (property) {
+        revealProperty(property);
+      }
     });
     workspace.hostConnected();
-
-    const property = alias ? findProperty(modals, alias) : undefined;
-    if (property) {
-      revealProperty(property);
-    }
   };
 
   attempt();

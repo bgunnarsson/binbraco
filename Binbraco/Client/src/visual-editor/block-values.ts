@@ -42,6 +42,11 @@ function withLayout(value: BlockListValue, layout: Array<LayoutEntry>): BlockLis
   return { ...value, layout: { ...value.layout, [LAYOUT_ALIAS]: layout } };
 }
 
+/** Finds the document property a top-level block of any block editor belongs to. */
+export function blockProperty(values: ReadonlyArray<DocumentValue>, blockKey: string) {
+  return values.find(({ value }) => (value as Partial<BlockListValue> | null | undefined)?.contentData?.some((data) => data.key === blockKey))?.alias;
+}
+
 /** Finds the top-level Block List that holds a block. Nested blocks are not reachable from here. */
 export function findBlock(values: ReadonlyArray<DocumentValue>, blockKey: string) {
   for (const { alias, value } of values) {

@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from "vitest";
-import { blockField, changedTexts, duplicateBlock, editableMarkup, findBlock, moveBlock, removeBlock, setBlockField, type BlockListValue } from "./block-values.js";
+import { blockField, blockProperty, changedTexts, duplicateBlock, editableMarkup, findBlock, moveBlock, removeBlock, setBlockField, type BlockListValue } from "./block-values.js";
 import { editDictionaryItem, type DictionaryEditSteps } from "./dictionary-edit.js";
 import { EditHistory } from "./edit-history.js";
-import { addBlockAfter, addBlockBefore } from "./form-navigation.js";
+import { addBlockAfter, addBlockBefore, showBlock, tabMark } from "./form-navigation.js";
 import { MEDIA_ATTRIBUTE, clearMedia, markMedia, mediaReferences } from "./media-fields.js";
 import { comparePages } from "./page-changes.js";
 import { checkPage } from "./page-check.js";
@@ -448,5 +448,63 @@ describe("dictionary edits", () => {
 
     expect(handlers.onDictionary).toHaveBeenCalledWith("label");
     expect(handlers.onSelect).not.toHaveBeenCalled();
+  });
+});
+
+describe("form tabs", () => {
+  const containers = [
+    { id: "content", name: "Content", type: "Tab", parent: null },
+    { id: "banner", name: "Page Banner", type: "Tab", parent: null },
+    { id: "text", name: "Text", type: "Group", parent: { id: "banner" } },
+    { id: "loose", name: "Loose", type: "Group", parent: null },
+  ];
+
+  it("finds the tab of a property in a tab or in one of its groups", () => {
+    expect(tabMark(containers, "content")).toBe("content-tab:tab/content");
+    expect(tabMark(containers, "text")).toBe("content-tab:tab/page-banner");
+  });
+
+  it("treats a root group and a property without a container as the root tab", () => {
+    expect(tabMark(containers, "loose")).toBe("content-tab:root");
+    expect(tabMark(containers, undefined)).toBe("content-tab:root");
+  });
+
+  it("finds the property of a block of any editor", () => {
+    const values = [
+      { alias: "title", value: "Home" },
+      { alias: "empty", value: null },
+      { alias: "grid", value: { layout: { "Umbraco.BlockGrid": [{ contentKey: "g" }] }, contentData: [{ key: "g" }] } },
+    ];
+
+    expect(blockProperty(values, "g")).toBe("grid");
+    expect(blockProperty(values, "missing")).toBeUndefined();
+  });
+
+  it("switches to the tab holding a block and waits for it to render", async () => {
+    const form = document.createElement("div");
+    const tab = document.createElement("uui-tab");
+    tab.setAttribute("data-mark", "content-tab:tab/content");
+    const link = document.createElement("a");
+    tab.append(link);
+    form.append(tab);
+
+    const entry = document.createElement("div") as HTMLElement & { contentKey?: string };
+    entry.contentKey = "a";
+    link.addEventListener("click", () => {
+      requestAnimationFrame(() => form.append(entry));
+    });
+    const click = vi.spyOn(link, "click");
+
+    const structure = {
+      getPropertyStructureByAlias: async () => ({ container: { id: "content" } }),
+      getContentTypes: () => [{ containers }],
+    } as unknown as Parameters<typeof showBlock>[1];
+
+    await showBlock(form, structure, "a", "blocks");
+    expect(click).toHaveBeenCalledOnce();
+    expect(form.contains(entry)).toBe(true);
+
+    await showBlock(form, structure, "a", "blocks");
+    expect(click).toHaveBeenCalledOnce();
   });
 });
