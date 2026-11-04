@@ -3,6 +3,7 @@ import {
   BLOCK_ATTRIBUTE,
   CHANGE_ATTRIBUTE,
   DICTIONARY_ATTRIBUTE,
+  DICTIONARY_FROM_ATTRIBUTE,
   DRAG_ATTRIBUTE,
   DROP_ATTRIBUTE,
   FIELD_ATTRIBUTE,
@@ -20,12 +21,21 @@ import { PREVIEW_PARAMETER, type BlockAction, type DropPosition, type FrameTarge
 
 const BLOCK_TOOLS = `[${TOOLBAR_ATTRIBUTE}], [${ADD_ATTRIBUTE}]`;
 const TEXT_NODE = 3;
+/** Elements small enough that a translated attribute on one is about what is clicked. */
+const CONTROLS = "a[href], button, summary, label, select, input, textarea, [role=button]";
+/**
+ * The page's own controls that show or hide something, such as a dropdown's button, which an editor
+ * may need to open to reach what is inside. Any other button is only offered for editing.
+ */
+const PAGE_CONTROLS = "summary, select, [aria-expanded], [aria-haspopup], [aria-controls]";
 
 /** One thing a click may open, when the clicked item shows more than one. */
 type Choice =
   | { kind: "dictionary"; key: string }
   | { kind: "document"; documentKey: string; alias: string }
-  | { kind: "field"; target: FrameTarget };
+  | { kind: "field"; target: FrameTarget }
+  /** The page's own control, such as a button opening a dropdown, clicked as if the editor were not there. */
+  | { kind: "page"; control: HTMLElement };
 
 export type TextChange = { blockKey?: string; alias: string; before: string; after: string };
 
@@ -67,7 +77,8 @@ const FRAME_STYLES = `
     outline-offset: 2px;
   }
   [${MEDIA_ATTRIBUTE}]:hover { outline: 2px solid #3544b1; outline-offset: -2px; }
-  [${DICTIONARY_ATTRIBUTE}]:hover { outline: 2px dashed #c98a00; outline-offset: 2px; }
+  [${DICTIONARY_ATTRIBUTE}]:not([${DICTIONARY_FROM_ATTRIBUTE}]):hover,
+  :is(${CONTROLS})[${DICTIONARY_FROM_ATTRIBUTE}]:hover { outline: 2px dashed #c98a00; outline-offset: 2px; }
   .tiptap { white-space: pre-wrap; }
   [contenteditable] { cursor: text; outline: 2px solid #3544b1 !important; outline-offset: 2px; }
   [${INVALID_ATTRIBUTE}] { outline: 2px solid #d42054 !important; outline-offset: 2px; }
@@ -397,6 +408,13 @@ function label(choice: Choice) {
       return `Field: ${choice.alias} (opens its document)`;
     case "field":
       return `Field: ${choice.target.alias}`;
+    case "page": {
+      const name = (choice.control.textContent ?? "").replace(/\s+/g, " ").trim()
+        || choice.control.getAttribute("aria-label")
+        || choice.control.getAttribute("title")
+        || "";
+      return name ? `Click the button: ${name.length > 40 ? `${name.slice(0, 40)}…` : name}` : "Click the button";
+    }
   }
 }
 
@@ -483,8 +501,19 @@ export function connectFrame(page: Document, handlers: FrameHandlers) {
   page.head.append(style);
   createToolbar(page, handlers);
   const menu = createMenu(page);
+  let passing = false;
 
   const open = (choice: Choice, element: Element) => {
+    if (choice.kind === "page") {
+      passing = true;
+      try {
+        choice.control.click();
+      } finally {
+        passing = false;
+      }
+      return;
+    }
+
     if (choice.kind === "dictionary") {
       handlers.onDictionary(choice.key);
       return;
@@ -513,11 +542,15 @@ export function connectFrame(page: Document, handlers: FrameHandlers) {
     "click",
     (event) => {
       const element = event.target as HTMLElement;
-      if (element.closest(`${BLOCK_TOOLS}, [${MENU_ATTRIBUTE}], [contenteditable]`)) {
+      if (passing || element.closest(`${BLOCK_TOOLS}, [${MENU_ATTRIBUTE}], [contenteditable]`)) {
         return;
       }
 
       const choices = choicesAt(element);
+      const control = element.closest<HTMLElement>(PAGE_CONTROLS);
+      if (choices.length > 0 && control) {
+        choices.push({ kind: "page", control });
+      }
       menu.hide();
       handlers.onOutsideClick();
 
@@ -596,6 +629,20 @@ function sameDocumentQuery(page: Document, event: SubmitEvent) {
 }
 
 /**
+ * The dictionary item a click is on. A translated attribute, such as a navigation's `aria-label`,
+ * marks a container, which is not what a click inside it means unless the container is a control.
+ */
+function dictionaryAt(element: Element) {
+  for (let marked = element.closest(`[${DICTIONARY_ATTRIBUTE}]`); marked; marked = marked.parentElement?.closest(`[${DICTIONARY_ATTRIBUTE}]`) ?? null) {
+    if (marked === element || !marked.hasAttribute(DICTIONARY_FROM_ATTRIBUTE) || marked.matches(CONTROLS)) {
+      return marked;
+    }
+  }
+
+  return null;
+}
+
+/**
  * Whether a field is the item a dictionary text belongs to, such as a button's link around its label:
  * a field that holds no blocks, around the text or on the element right around the text's own.
  */
@@ -609,7 +656,7 @@ function pertains(field: Element, dictionary: Element) {
  * in a field holding blocks, or around a field further in, is the dictionary item's alone.
  */
 function choicesAt(element: Element): Array<Choice> {
-  const dictionary = element.closest(`[${DICTIONARY_ATTRIBUTE}]`);
+  const dictionary = dictionaryAt(element);
   const key = dictionary?.getAttribute(DICTIONARY_ATTRIBUTE);
   const field = element.closest(`[${FIELD_ATTRIBUTE}], [${MEDIA_ATTRIBUTE}]`);
   const choices: Array<Choice> = key ? [{ kind: "dictionary", key }] : [];

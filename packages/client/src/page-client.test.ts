@@ -392,4 +392,33 @@ describe("dictionary text on the page", () => {
     (menuItems(frame)[0] as HTMLElement).click();
     expect(handlers.onDictionary).toHaveBeenCalledWith("readMore");
   });
+
+  it("lets a click inside a container with a translated attribute through, but not on a control", () => {
+    const { frame, handlers } = connect([
+      '<nav data-binbraco-dictionary="mainNav" data-binbraco-dictionary-attribute><a id="item" href="/x">Services</a>',
+      '<a id="link" href="/y" data-binbraco-dictionary="open" data-binbraco-dictionary-attribute><b>Open</b></a></nav>',
+    ].join(""));
+
+    click(frame.querySelector("#item")!);
+    expect(handlers.onDictionary).not.toHaveBeenCalled();
+
+    click(frame.querySelector("b")!);
+    expect(handlers.onDictionary).toHaveBeenCalledWith("open");
+  });
+
+  it("offers a dropdown's own button beside its translation, and clicks it for the page", () => {
+    const { frame, handlers } = connect(
+      '<button aria-haspopup="menu" data-binbraco-dictionary="offices" data-binbraco-dictionary-attribute><span>Offices</span></button>',
+    );
+    const opened = vi.fn();
+    frame.querySelector("button")!.addEventListener("click", opened);
+
+    click(frame.querySelector("span")!);
+    expect(menuItems(frame).map((item) => item.textContent)).toEqual(["Translation: offices", "Click the button: Offices"]);
+    expect(opened).not.toHaveBeenCalled();
+
+    (menuItems(frame)[1] as HTMLElement).click();
+    expect(opened).toHaveBeenCalledTimes(1);
+    expect(handlers.onDictionary).not.toHaveBeenCalled();
+  });
 });

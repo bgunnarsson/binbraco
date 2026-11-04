@@ -2,6 +2,8 @@
 export const FIELD_ATTRIBUTE = "data-binbraco-field";
 export const BLOCK_ATTRIBUTE = "data-binbraco-block";
 export const DICTIONARY_ATTRIBUTE = "data-binbraco-dictionary";
+/** On a dictionary marker the page client added for a tagged attribute rather than tagged text. */
+export const DICTIONARY_FROM_ATTRIBUTE = "data-binbraco-dictionary-attribute";
 /** The other document a field's property is on, such as a settings node. */
 export const NODE_ATTRIBUTE = "data-binbraco-node";
 export const MEDIA_ATTRIBUTE = "data-binbraco-media";

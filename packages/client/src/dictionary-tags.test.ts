@@ -41,7 +41,7 @@ describe("markDictionaryTags", () => {
 
     markDictionaryTags(document);
 
-    expect(document.querySelector("input")!.outerHTML).toBe('<input placeholder="Leit" data-binbraco-dictionary="Search.placeholder">');
+    expect(document.querySelector("input")!.outerHTML).toBe('<input placeholder="Leit" data-binbraco-dictionary="Search.placeholder" data-binbraco-dictionary-attribute="">');
     expect(document.querySelector("a")!.outerHTML).toBe('<a title="Meira" data-binbraco-dictionary="More.label">Lesa</a>');
   });
 

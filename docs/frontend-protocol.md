@@ -41,6 +41,14 @@ counts when it holds no blocks and is around the dictionary text, or right insid
 the dictionary marker. Otherwise the dictionary item opens alone, and the block around it is never
 offered.
 
+A marker the page client added for a translated attribute, such as a navigation's `aria-label`, takes
+only a click on its own element, unless that element is a control such as a button or a link. A
+click inside the container goes to what is inside it.
+
+A click on something editable inside one of the page's toggles, such as a dropdown's button
+(`aria-expanded`, `aria-haspopup`, `aria-controls`, `summary` or `select`), also offers "Click the
+button", which clicks it for the page, so what the dropdown holds can be reached.
+
 ### Fields on other documents
 
 A field whose property is on another document, such as a header link from a settings node, carries
@@ -101,6 +109,7 @@ The page client adds these itself. A frontend must not set them, and comparisons
 | Attribute | Meaning |
 | --- | --- |
 | `data-binbraco-media` | An unmarked element that shows a picked image; the value is the field's alias |
+| `data-binbraco-dictionary-attribute` | On a dictionary marker added for a tagged attribute rather than tagged text |
 | `data-binbraco-change` | Marked by Changes: `added`, `changed` or `moved` |
 | `data-binbraco-id` | A name for an element a Page Check or Changes item points at |
 | `data-binbraco-toolbar`, `data-binbraco-outline`, `data-binbraco-add` | The block toolbar, its outline and its + buttons, appended to `<html>` beside the body |

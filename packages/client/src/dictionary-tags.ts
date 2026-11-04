@@ -1,4 +1,4 @@
-import { DICTIONARY_ATTRIBUTE } from "./attributes.js";
+import { DICTIONARY_ATTRIBUTE, DICTIONARY_FROM_ATTRIBUTE } from "./attributes.js";
 
 const START = "\u2063";
 const DIGITS = ["\u200B", "\u200C", "\u200D", "\u2060"];
@@ -32,9 +32,12 @@ function untag(text: string) {
  * A template's own `bb-dictionary` wins. Text in a field is marked too, such as a button's label in
  * its link, and a click there asks which of the two it means.
  */
-function mark(element: Element | null, key: string | undefined) {
+function mark(element: Element | null, key: string | undefined, fromAttribute = false) {
   if (element && key && !UNMARKED.has(element.localName) && !element.hasAttribute(DICTIONARY_ATTRIBUTE)) {
     element.setAttribute(DICTIONARY_ATTRIBUTE, key);
+    if (fromAttribute) {
+      element.setAttribute(DICTIONARY_FROM_ATTRIBUTE, "");
+    }
   }
 }
 
@@ -67,6 +70,6 @@ export function markDictionaryTags(root: Node) {
   }
 
   for (const [element, key] of attributed) {
-    mark(element, key);
+    mark(element, key, true);
   }
 }
