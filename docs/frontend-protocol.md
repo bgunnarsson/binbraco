@@ -49,6 +49,12 @@ that holds no blocks, because that is content. Only a text's first tag marks it.
 Code that uses a dictionary value as data, in a comparison, a class name or a URL, must take the
 untagged value, because the tag changes the string.
 
+A site on `Vettvangur.DictionaryHelper` gets tags from the `Binbraco.DictionaryHelper` package. It
+has the same `Umbraco.DictionaryValue(...)`, tagged, so a site installs it and replaces
+`@using DictionaryHelper` with `@using Binbraco.DictionaryHelper` in `_ViewImports.cshtml`. A view
+that needs a value untagged calls `DictionaryHelper.Extensions.DictionaryValue(Umbraco, ...)`.
+Importing both namespaces makes every call ambiguous.
+
 The page client adds these itself. A frontend must not set them, and comparisons ignore them:
 
 | Attribute | Meaning |

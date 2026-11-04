@@ -44,7 +44,9 @@ jobs:
           pnpm build
 
       - name: Pack
-        run: dotnet pack Binbraco/Binbraco.csproj -c Release -o artifacts -p:Version="$VERSION"
+        run: |
+          dotnet pack Binbraco/Binbraco.csproj -c Release -o artifacts -p:Version="$VERSION"
+          dotnet pack Binbraco.DictionaryHelper/Binbraco.DictionaryHelper.csproj -c Release -o artifacts -p:Version="$VERSION"
 
       - name: Log in to nuget.org
         id: login
@@ -53,6 +55,9 @@ jobs:
           user: bgunnarsson
 
       - name: Push
-        run: dotnet nuget push "artifacts/Binbraco.$VERSION.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json
+        run: |
+          for package in Binbraco Binbraco.DictionaryHelper; do
+            dotnet nuget push "artifacts/$package.$VERSION.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json
+          done
         env:
           NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}

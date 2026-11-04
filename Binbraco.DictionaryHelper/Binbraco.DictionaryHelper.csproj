@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <PackageId>Binbraco.DictionaryHelper</PackageId>
+    <Product>Binbraco</Product>
+    <Title>Binbraco for Vettvangur.DictionaryHelper</Title>
+    <Version>0.1.0</Version>
+    <Authors>B. Gunnarsson</Authors>
+    <Description>Vettvangur.DictionaryHelper's DictionaryValue, tagged in Binbraco's Visual tab so a click on its text opens the dictionary item</Description>
+    <PackageTags>umbraco</PackageTags>
+  </PropertyGroup>
+
+  <!-- Central package management - no versions -->
+  <ItemGroup>
+    <PackageReference Include="Vettvangur.DictionaryHelper" />
+  </ItemGroup>
+
+  <!-- Packs as a dependency on Binbraco of the same version. -->
+  <ItemGroup>
+    <ProjectReference Include="..\Binbraco\Binbraco.csproj" />
+  </ItemGroup>
+</Project>
