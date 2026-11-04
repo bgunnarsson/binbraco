@@ -115,10 +115,14 @@ const sentToContent = new Set<string>();
  * because it has no properties, would come straight back here.
  */
 function openContentView(documentKey: string) {
-  const path = location.pathname.replace(/\/view\/visual(\/.*)?$/, "/view/content");
-  if (path === location.pathname || sentToContent.has(documentKey)) {
+  if (sentToContent.has(documentKey)) {
     return false;
   }
+
+  // The first tab, which this is, is served at the workspace's own path, with no view in it. The URL
+  // only ever ends with the innermost workspace, such as a document opened in the sidebar.
+  const base = location.pathname.replace(/\/$/, "");
+  const path = base.endsWith("/view/visual") ? `${base.slice(0, -"/visual".length)}/content` : `${base}/view/content`;
 
   sentToContent.add(documentKey);
   history.replaceState(history.state, "", `${path}${location.search}`);
