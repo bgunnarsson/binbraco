@@ -49,6 +49,12 @@ that holds no blocks, because that is content. Only a text's first tag marks it.
 Code that uses a dictionary value as data, in a comparison, a class name or a URL, must take the
 untagged value, because the tag changes the string.
 
+Umbraco's own dictionary is tagged with no change to a site. Binbraco wraps `ICultureDictionaryFactory`,
+so `Umbraco.GetDictionaryValue(...)`, `GetDictionaryValueOrDefault(...)` and anything else reading
+`ICultureDictionary` get tagged values, and `GetChildren` tags each value with its child's key. An
+empty value is not tagged, so a default still applies. A view that needs a value untagged reads it
+from `IDictionaryItemService`.
+
 A site on `Vettvangur.DictionaryHelper` gets tags from the `Binbraco.DictionaryHelper` package. It
 has the same `Umbraco.DictionaryValue(...)`, tagged, so a site installs it and replaces
 `@using DictionaryHelper` with `@using Binbraco.DictionaryHelper` in `_ViewImports.cshtml`. A view

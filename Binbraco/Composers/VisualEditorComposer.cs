@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Umbraco.Cms.Core.Composing;
 using Umbraco.Cms.Core.DeliveryApi;
 using Umbraco.Cms.Core.DependencyInjection;
+using Umbraco.Cms.Core.Dictionary;
 using Umbraco.Cms.Web.Common.ApplicationBuilder;
 using Umbraco.Extensions;
 
@@ -26,24 +27,28 @@ public class VisualEditorComposer : IComposer
         {
             PrePipeline = app => app.UseMiddleware<VisualEditorRedirectMiddleware>(),
         }));
-        DecoratePreviewService(builder.Services);
+        Decorate<IRequestPreviewService>(builder.Services, (provider, inner) =>
+            new VisualEditorPreviewService(inner, provider.GetRequiredService<IHttpContextAccessor>()));
+        Decorate<ICultureDictionaryFactory>(builder.Services, (provider, inner) =>
+            new VisualEditorCultureDictionaryFactory(inner, provider.GetRequiredService<IHttpContextAccessor>()));
     }
 
     /// <summary>
-    /// Wraps whichever preview service is registered last. <c>AddDeliveryApi()</c> registers its own,
-    /// so it has to run before composers, as Umbraco's templates call it.
+    /// Wraps whichever registration is last. <c>AddDeliveryApi()</c> registers its own preview service
+    /// and the core its dictionary factory, so both have to run before composers, as Umbraco's templates call them.
     /// </summary>
-    private static void DecoratePreviewService(IServiceCollection services)
+    private static void Decorate<TService>(IServiceCollection services, Func<IServiceProvider, TService, TService> decorate)
+        where TService : class
     {
-        ServiceDescriptor inner = services.Last(descriptor => descriptor.ServiceType == typeof(IRequestPreviewService));
+        ServiceDescriptor inner = services.Last(descriptor => descriptor.ServiceType == typeof(TService));
         services.Remove(inner);
         services.Add(new ServiceDescriptor(
-            typeof(IRequestPreviewService),
-            provider => new VisualEditorPreviewService(
-                (IRequestPreviewService)(inner.ImplementationInstance
+            typeof(TService),
+            provider => decorate(
+                provider,
+                (TService)(inner.ImplementationInstance
                     ?? inner.ImplementationFactory?.Invoke(provider)
-                    ?? ActivatorUtilities.CreateInstance(provider, inner.ImplementationType!)),
-                provider.GetRequiredService<IHttpContextAccessor>()),
+                    ?? ActivatorUtilities.CreateInstance(provider, inner.ImplementationType!))),
             inner.Lifetime));
     }
 }
