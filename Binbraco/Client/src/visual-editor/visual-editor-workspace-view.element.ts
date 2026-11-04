@@ -26,7 +26,13 @@ import { UMB_VALIDATION_CONTEXT } from "@umbraco-cms/backoffice/validation";
 import type { ManifestWorkspaceView } from "@umbraco-cms/backoffice/workspace";
 import { UmbVariantId } from "@umbraco-cms/backoffice/variant";
 import { UmbTiptapRteContext, type Editor } from "@umbraco-cms/backoffice/tiptap";
-import { postVisualEditorSessions } from "../api/sdk.gen.js";
+import {
+  deleteVisualEditorLinkedDraftsByDocumentKeyByLinkedKey,
+  getVisualEditorLinkedDraftsByDocumentKey,
+  postVisualEditorLinkedDrafts,
+  postVisualEditorSessions,
+} from "../api/sdk.gen.js";
+import type { LinkedDraft } from "../api/types.gen.js";
 import {
   blockChain,
   blockData,
@@ -46,6 +52,7 @@ import {
   type BlockValue,
 } from "./block-values.js";
 import { dictionaryEditSteps, editDictionaryItem } from "./dictionary-edit.js";
+import { DocumentModal } from "./document-edit.js";
 import { EditHistory } from "./edit-history.js";
 import { loadHidden, saveHidden, setTreeHidden, type Side } from "./focus-mode.js";
 import { addBlockAfter, addBlockBefore, openBlock, revealBlock, revealField, showBlock, showField } from "./form-navigation.js";
@@ -118,6 +125,7 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
   #mediaPaths = new Map<string, string>();
   #richTextContext = new UmbTiptapRteContext(this);
   #invalid: Array<FrameTarget> = [];
+  #documents = new DocumentModal(this, (documentKey) => this.#linkDraft(documentKey));
 
   @state() private _form?: HTMLElement;
   @state() private _frameUrl?: string;
@@ -133,6 +141,7 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
   @state() private _canRedo = false;
   @state() private _richText?: RichTextEdit;
   @state() private _capabilities: Array<Capability> = [];
+  @state() private _linkedDrafts: Array<LinkedDraft> = [];
 
   constructor() {
     super();
@@ -460,6 +469,8 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
         },
       });
 
+      this.#loadLinkedDrafts(documentKey, culture);
+
       // A Razor page is on this origin and a headless frontend on its own. A headless frame URL
       // spends a ticket, so it is asked for only when the frame first loads.
       this.#frameOrigin = data.frontendOrigin ?? location.origin;
@@ -560,6 +571,9 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
         if (this._capabilities.includes("dictionary")) {
           this.#editDictionary(message.key);
         }
+        break;
+      case "document":
+        this.#documents.open(message.documentKey);
         break;
       case "rich-text":
         this.#openRichText(message.target, message.elementId);
@@ -781,6 +795,60 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
     }
   }
 
+  async #loadLinkedDrafts(documentKey: string, culture?: string | null) {
+    try {
+      const { data } = await getVisualEditorLinkedDraftsByDocumentKey({ path: { documentKey }, query: { culture: culture ?? undefined } });
+      this._linkedDrafts = data;
+    } catch {
+      this._linkedDrafts = [];
+    }
+  }
+
+  /** A document saved from here renders as its draft, and goes live when this page is published. */
+  async #linkDraft(linkedKey: string) {
+    const documentKey = this.#workspace?.getUnique();
+    if (!documentKey) {
+      return;
+    }
+
+    try {
+      await postVisualEditorLinkedDrafts({ body: { documentKey, linkedKey } });
+    } catch {
+      this._message = "The changes were saved, but they could not be tied to this page, so publishing it will not publish them.";
+    }
+    this.#scheduleRefresh();
+  }
+
+  async #unlinkDraft(linkedKey: string) {
+    const documentKey = this.#workspace?.getUnique();
+    if (!documentKey) {
+      return;
+    }
+
+    await deleteVisualEditorLinkedDraftsByDocumentKeyByLinkedKey({ path: { documentKey, linkedKey } });
+    this.#scheduleRefresh();
+  }
+
+  #renderLinkedDrafts() {
+    return html`
+      <div class="linked">
+        <span>Publishing this page also publishes</span>
+        ${this._linkedDrafts.map((draft) => html`
+          <uui-tag look="secondary">
+            ${draft.name}
+            <button
+              type="button"
+              title="Leave ${draft.name} out: its draft stays unpublished"
+              aria-label="Leave ${draft.name} out"
+              @click=${() => this.#unlinkDraft(draft.key)}>
+              <uui-icon name="icon-delete"></uui-icon>
+            </button>
+          </uui-tag>
+        `)}
+      </div>
+    `;
+  }
+
   #showElement(elementId?: string) {
     if (elementId) {
       this.#post({ type: "show", elementId });
@@ -903,6 +971,7 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
         ${this._panel
           ? html`<div class="panel">${this._panel === "changes" ? this.#renderChanges() : this.#renderCheck()}</div>`
           : nothing}
+        ${this._linkedDrafts.length > 0 ? this.#renderLinkedDrafts() : nothing}
         ${this._message ? html`<p class="message">${this._message}</p>` : nothing}
         ${this._frameUrl
           ? html`<iframe
@@ -1112,6 +1181,24 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
     .message {
       margin: 0;
       color: var(--uui-color-text-alt);
+    }
+
+    .linked {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--uui-size-space-2);
+      color: var(--uui-color-text-alt);
+    }
+
+    .linked button {
+      display: inline-flex;
+      padding: 0;
+      margin-inline-start: var(--uui-size-space-1);
+      color: inherit;
+      background: none;
+      border: 0;
+      cursor: pointer;
     }
 
     iframe {

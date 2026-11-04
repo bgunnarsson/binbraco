@@ -27,9 +27,43 @@ the Visual tab's frame, so the public site's markup has none.
 | `data-binbraco-field` | An element showing a property | The property alias | `<bb-field alias="…">` |
 | `data-binbraco-block` | The root element of a block | The block's content key, a lowercase GUID | `<bb-block key="…">` |
 | `data-binbraco-dictionary` | An element showing a dictionary item | The item's own key, without its parent path | `bb-dictionary="…"` on any element |
+| `data-binbraco-node` | A field element whose property is on another document | That document's key | `<bb-field alias="…" node="…">` |
 
 A field inside a block belongs to that block. The field that holds a block list is not a field of the
 blocks inside it.
+
+### Clicks
+
+A click opens what the clicked item shows: its dictionary item, its field, or the block around it.
+When the item shows a dictionary item and a field, such as a button's label inside its link, the
+page asks which with a small menu at the pointer (`data-binbraco-menu`, beside the body). The field
+counts when it holds no blocks and is around the dictionary text, or right inside the element with
+the dictionary marker. Otherwise the dictionary item opens alone, and the block around it is never
+offered.
+
+### Fields on other documents
+
+A field whose property is on another document, such as a header link from a settings node, carries
+that document's key. Razor's `node` takes it, and leaves it out when it is the page's own, so a
+partial can always pass its source:
+
+```cshtml
+<bb-field alias="ctaLink" node="@settings.Key" as="a" href="@settings.CtaLink?.Url">…</bb-field>
+```
+
+A click on one sends `document` instead of `select`, and the backoffice opens that document in
+Umbraco's editor in a sidebar. If the editor saves there, the document is linked to the page:
+
+- The page's Visual tab renders the linked document's draft, wherever a template reads it from, and
+  Changes compares it with the published version.
+- Publishing the page, from any tab, publishes the linked drafts as the same user: every culture with
+  changes, or the cultures the page was published in when both vary. A draft the user may not
+  publish, or that fails, stays linked and the user is told. A scheduled publish leaves them for
+  the next publish by a user.
+- The Visual tab lists the linked drafts above the page, and each can be left out.
+
+Links are kept in Umbraco's key-value table, so a restart does not lose them. Only Razor marks
+fields on other documents for now.
 
 ### Dictionary tags
 
@@ -43,8 +77,9 @@ the key to the value in invisible characters:
 
 The page client reads tags from the page, from markup added later and from fetched pages, and takes
 them out. It marks the parent of a tagged text, or else the element with a tagged attribute, with
-`data-binbraco-dictionary`. It leaves alone an element that already has one, and text in a field
-that holds no blocks, because that is content. Only a text's first tag marks it.
+`data-binbraco-dictionary`. It leaves alone an element that already has one. Text in a field is
+marked too, and a click on it asks which of the two it means (see Clicks). Only a text's first tag
+marks it.
 
 Code that uses a dictionary value as data, in a comparison, a class name or a URL, must take the
 untagged value, because the tag changes the string.
@@ -69,6 +104,7 @@ The page client adds these itself. A frontend must not set them, and comparisons
 | `data-binbraco-change` | Marked by Changes: `added`, `changed` or `moved` |
 | `data-binbraco-id` | A name for an element a Page Check or Changes item points at |
 | `data-binbraco-toolbar`, `data-binbraco-outline`, `data-binbraco-add` | The block toolbar, its outline and its + buttons, appended to `<html>` beside the body |
+| `data-binbraco-menu` | The menu asking which of an item's markers a click means, appended beside the body |
 
 ## Transport
 
@@ -148,6 +184,7 @@ render (see Text below).
 | `hello` | `capabilities: Capability[]` | The page client has started |
 | `select` | `target: { blockKey?, alias? }` | A click on something that cannot be edited in place: open it in the form |
 | `dictionary` | `key: string` | A click on a dictionary item |
+| `document` | `documentKey: string`, `alias: string` | A click on a field on another document |
 | `rich-text` | `target`, `elementId: string` | A click on rich text the state lists. The element is already `contenteditable` |
 | `outside-click` | none | A click on the page outside whatever is being edited |
 | `text-input` | `target`, `text: string` | Each change while plain text is edited in place, and the original text on Escape |

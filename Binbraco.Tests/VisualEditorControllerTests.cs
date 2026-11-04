@@ -174,6 +174,7 @@ public sealed class VisualEditorControllerTests
                 Substitute.For<IDataTypeService>()),
             _store,
             new VisualEditorFrontends(options, navigation),
+            new LinkedDrafts(Substitute.For<IKeyValueService>(), new MemoryCache(new MemoryCacheOptions())),
             contentCache,
             routeBuilder);
 

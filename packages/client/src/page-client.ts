@@ -137,6 +137,7 @@ export function connectPage(page: Document, { backoffice, capabilities, render }
   connectFrame(page, {
     onSelect: (target) => send({ type: "select", target }),
     onDictionary: (key) => send({ type: "dictionary", key }),
+    onDocument: (documentKey, alias) => send({ type: "document", documentKey, alias }),
     storedText: (target) => valueOf(state.texts, target),
     storedMarkup: (target) => (capabilities.includes("rich-text") ? valueOf(state.markup, target) : undefined),
     // The attribute goes on before the message, so no render replaces the element while the editor opens.

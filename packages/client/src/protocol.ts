@@ -40,6 +40,8 @@ export type PageMessage =
   | { type: "hello"; capabilities: Array<Capability> }
   | { type: "select"; target: FrameTarget }
   | { type: "dictionary"; key: string }
+  /** A field on another document, such as a settings node, which the backoffice opens. */
+  | { type: "document"; documentKey: string; alias: string }
   | { type: "rich-text"; target: FrameTarget; elementId: string }
   | { type: "outside-click" }
   | { type: "text-input"; target: FrameTarget; text: string }

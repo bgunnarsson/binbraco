@@ -17,7 +17,8 @@ public sealed class VisualEditorContentFinder(
     IHttpContextAccessor httpContextAccessor,
     IUmbracoContextAccessor umbracoContextAccessor,
     IPublishedModelFactory publishedModelFactory,
-    VisualEditorSessionStore sessionStore) : IContentFinder
+    VisualEditorSessionStore sessionStore,
+    LinkedDrafts linkedDrafts) : IContentFinder
 {
     public async Task<bool> TryFindContent(IPublishedRequestBuilder request)
     {
@@ -48,6 +49,11 @@ public sealed class VisualEditorContentFinder(
         }
 
         httpContext.Items[Constants.VisualEditorRequestItem] = true;
+        if (!published)
+        {
+            httpContext.Items[Constants.VisualEditorDraftsItem] = linkedDrafts.Get(session.DocumentKey);
+        }
+
         httpContext.Response.Headers["X-Robots-Tag"] = "noindex";
         httpContext.Response.Headers["Referrer-Policy"] = "no-referrer";
         httpContext.Response.Headers.Append("Content-Security-Policy", "frame-ancestors 'self'");

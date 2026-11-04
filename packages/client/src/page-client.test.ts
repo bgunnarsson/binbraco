@@ -325,4 +325,71 @@ describe("dictionary text on the page", () => {
     expect(handlers.onDictionary).toHaveBeenCalledWith("label");
     expect(handlers.onSelect).not.toHaveBeenCalled();
   });
+
+  const connect = (body: string) => {
+    const frame = page(body);
+    const handlers = {
+      onDictionary: vi.fn(),
+      onDocument: vi.fn(),
+      onSelect: vi.fn(),
+      onOutsideClick: vi.fn(),
+      storedText: () => undefined,
+      storedMarkup: () => undefined,
+    } as unknown as FrameHandlers;
+    connectFrame(frame, handlers);
+    return { frame, handlers };
+  };
+
+  const click = (element: Element) =>
+    element.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }));
+
+  const menuItems = (frame: Document) => [...frame.querySelectorAll("[data-binbraco-menu] button")];
+
+  it("asks which one a click means when a button's label is a translation and its link a field", () => {
+    const { frame, handlers } = connect('<a data-binbraco-field="ctaLink" href="/x"><span data-binbraco-dictionary="readMore">Read more</span></a>');
+
+    click(frame.querySelector("span")!);
+
+    expect(menuItems(frame).map((item) => item.textContent)).toEqual(["Translation: readMore", "Field: ctaLink"]);
+    expect(handlers.onDictionary).not.toHaveBeenCalled();
+
+    (menuItems(frame)[1] as HTMLElement).click();
+    expect(handlers.onSelect).toHaveBeenCalledWith({ blockKey: undefined, alias: "ctaLink" });
+    expect(menuItems(frame)).toHaveLength(0);
+  });
+
+  it("asks when the field is one up from the translation", () => {
+    const { frame } = connect('<div data-binbraco-dictionary="label"><a data-binbraco-field="link" href="/x"><b>Go</b></a></div>');
+
+    click(frame.querySelector("b")!);
+
+    expect(menuItems(frame)).toHaveLength(2);
+  });
+
+  it("opens the translation alone when the field around it holds blocks", () => {
+    const { frame, handlers } = connect(
+      '<div data-binbraco-field="blocks"><section data-binbraco-block="a"><span data-binbraco-dictionary="label">Text</span></section></div>',
+    );
+
+    click(frame.querySelector("span")!);
+
+    expect(menuItems(frame)).toHaveLength(0);
+    expect(handlers.onDictionary).toHaveBeenCalledWith("label");
+  });
+
+  it("opens a field on another document there, and offers it beside a translation", () => {
+    const { frame, handlers } = connect([
+      '<section data-binbraco-block="a"><a id="alone" data-binbraco-field="ctaLink" data-binbraco-node="k1" href="/x">Go</a></section>',
+      '<a data-binbraco-field="ctaLink" data-binbraco-node="k1" href="/x"><span data-binbraco-dictionary="readMore">Read more</span></a>',
+    ].join(""));
+
+    click(frame.querySelector("#alone")!);
+    expect(handlers.onDocument).toHaveBeenCalledWith("k1", "ctaLink");
+    expect(handlers.onSelect).not.toHaveBeenCalled();
+
+    click(frame.querySelector("span")!);
+    expect(menuItems(frame).map((item) => item.textContent)).toEqual(["Translation: readMore", "Field: ctaLink (opens its document)"]);
+    (menuItems(frame)[0] as HTMLElement).click();
+    expect(handlers.onDictionary).toHaveBeenCalledWith("readMore");
+  });
 });

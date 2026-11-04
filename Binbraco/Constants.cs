@@ -13,5 +13,7 @@ namespace Binbraco
         public const string VisualEditorRequestItem = "Binbraco.VisualEditor.Request";
 
         public const string VisualEditorPreviewItem = "Binbraco.VisualEditor.Preview";
+
+        public const string VisualEditorDraftsItem = "Binbraco.VisualEditor.Drafts";
     }
 }

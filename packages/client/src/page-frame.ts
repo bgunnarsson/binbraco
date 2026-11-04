@@ -9,6 +9,8 @@ import {
   INVALID_ATTRIBUTE,
   MEDIA_ATTRIBUTE,
   MEDIA_BLOCK_ATTRIBUTE,
+  MENU_ATTRIBUTE,
+  NODE_ATTRIBUTE,
   OUTLINE_ATTRIBUTE,
   TOOLBAR_ATTRIBUTE,
 } from "./attributes.js";
@@ -19,11 +21,19 @@ import { PREVIEW_PARAMETER, type BlockAction, type DropPosition, type FrameTarge
 const BLOCK_TOOLS = `[${TOOLBAR_ATTRIBUTE}], [${ADD_ATTRIBUTE}]`;
 const TEXT_NODE = 3;
 
+/** One thing a click may open, when the clicked item shows more than one. */
+type Choice =
+  | { kind: "dictionary"; key: string }
+  | { kind: "document"; documentKey: string; alias: string }
+  | { kind: "field"; target: FrameTarget };
+
 export type TextChange = { blockKey?: string; alias: string; before: string; after: string };
 
 export type FrameHandlers = {
   onSelect(target: FrameTarget): void;
   onDictionary(key: string): void;
+  /** A field on another document, such as a settings node. */
+  onDocument(documentKey: string, alias: string): void;
   /** The stored text of a target, if it can be edited on the page. */
   storedText(target: FrameTarget): string | undefined;
   /** The stored markup of a rich text target, if it can be edited on the page. */
@@ -112,6 +122,28 @@ const FRAME_STYLES = `
   }
   [${ADD_ATTRIBUTE}]:hover, [${ADD_ATTRIBUTE}]:focus-visible { background: #1b264f; }
   [${TOOLBAR_ATTRIBUTE}] button:hover, [${TOOLBAR_ATTRIBUTE}] button:focus-visible { background: rgb(255 255 255 / 25%); }
+  [${MENU_ATTRIBUTE}] {
+    position: fixed;
+    z-index: 2147483647;
+    display: none;
+    flex-direction: column;
+    min-width: 180px;
+    padding: 4px;
+    background: #fff;
+    border-radius: 4px;
+    box-shadow: 0 2px 10px rgb(0 0 0 / 30%);
+  }
+  [${MENU_ATTRIBUTE}] button {
+    padding: 8px 10px;
+    color: #1b264f;
+    font: 14px/1.3 system-ui, sans-serif;
+    text-align: left;
+    background: none;
+    border: 0;
+    border-radius: 3px;
+    cursor: pointer;
+  }
+  [${MENU_ATTRIBUTE}] button:hover, [${MENU_ATTRIBUTE}] button:focus-visible { color: #fff; background: #3544b1; outline: none; }
   [${TOOLBAR_ATTRIBUTE}] [${DRAG_ATTRIBUTE}] { cursor: grab; touch-action: none; }
   [${DROP_ATTRIBUTE}] {
     position: fixed;
@@ -310,6 +342,65 @@ function createToolbar(page: Document, handlers: FrameHandlers) {
 }
 
 /**
+ * Asks which of an item's markers a click means, at the pointer. Lives beside the body, like the
+ * toolbar, so a refresh does not take it away, and goes as soon as anything else happens.
+ */
+function createMenu(page: Document) {
+  const view = page.defaultView!;
+  const menu = page.createElement("div");
+  menu.setAttribute(MENU_ATTRIBUTE, "");
+  menu.setAttribute("role", "menu");
+  page.documentElement.append(menu);
+
+  const hide = () => {
+    menu.style.display = "none";
+    menu.replaceChildren();
+  };
+
+  page.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      hide();
+    }
+  });
+  page.addEventListener("scroll", hide, { capture: true, passive: true });
+  view.addEventListener("resize", hide);
+
+  return {
+    hide,
+    show(items: Array<{ label: string; open(): void }>, x: number, y: number) {
+      menu.replaceChildren(
+        ...items.map(({ label, open }) => {
+          const button = page.createElement("button");
+          button.type = "button";
+          button.setAttribute("role", "menuitem");
+          button.textContent = label;
+          button.addEventListener("click", () => {
+            hide();
+            open();
+          });
+          return button;
+        }),
+      );
+      menu.style.display = "flex";
+      menu.style.left = `${Math.max(0, Math.min(x, view.innerWidth - menu.offsetWidth - 8))}px`;
+      menu.style.top = `${Math.max(0, Math.min(y, view.innerHeight - menu.offsetHeight - 8))}px`;
+      menu.querySelector("button")?.focus();
+    },
+  };
+}
+
+function label(choice: Choice) {
+  switch (choice.kind) {
+    case "dictionary":
+      return `Translation: ${choice.key}`;
+    case "document":
+      return `Field: ${choice.alias} (opens its document)`;
+    case "field":
+      return `Field: ${choice.target.alias}`;
+  }
+}
+
+/**
  * The element's text, when it is all one Text node. Anything more may be a framework's own nodes,
  * which it keeps and would stop updating, or throw on, if they were replaced. `nodeType` rather than
  * `instanceof`, because this may run in another window's realm.
@@ -391,21 +482,47 @@ export function connectFrame(page: Document, handlers: FrameHandlers) {
   style.textContent = FRAME_STYLES;
   page.head.append(style);
   createToolbar(page, handlers);
+  const menu = createMenu(page);
+
+  const open = (choice: Choice, element: Element) => {
+    if (choice.kind === "dictionary") {
+      handlers.onDictionary(choice.key);
+      return;
+    }
+
+    if (choice.kind === "document") {
+      handlers.onDocument(choice.documentKey, choice.alias);
+      return;
+    }
+
+    const { target } = choice;
+    const stored = handlers.storedText(target);
+    const markup = handlers.storedMarkup(target);
+    const field = element.closest<HTMLElement>(`[${FIELD_ATTRIBUTE}]`);
+    const node = field ? onlyText(field) : undefined;
+    if (stored !== undefined && field && node?.nodeValue?.trim() === stored.trim()) {
+      editInPlace(field, node, stored, target, handlers);
+    } else if (markup !== undefined && field) {
+      handlers.onRichText(target, field, markup);
+    } else {
+      handlers.onSelect(target);
+    }
+  };
 
   page.addEventListener(
     "click",
     (event) => {
       const element = event.target as HTMLElement;
-      if (element.closest(`${BLOCK_TOOLS}, [contenteditable]`)) {
+      if (element.closest(`${BLOCK_TOOLS}, [${MENU_ATTRIBUTE}], [contenteditable]`)) {
         return;
       }
 
-      const dictionaryKey = element.closest(`[${DICTIONARY_ATTRIBUTE}]`)?.getAttribute(DICTIONARY_ATTRIBUTE);
-      const target = findTarget(element);
+      const choices = choicesAt(element);
+      menu.hide();
       handlers.onOutsideClick();
 
       // Nothing here to edit, so the page's own menus, dropdowns and forms get the click. Only leaving the page is stopped.
-      if (!dictionaryKey && !target.blockKey && !target.alias) {
+      if (choices.length === 0) {
         if (element.closest("a[href]")) {
           event.preventDefault();
         }
@@ -415,21 +532,10 @@ export function connectFrame(page: Document, handlers: FrameHandlers) {
       event.preventDefault();
       event.stopPropagation();
 
-      if (dictionaryKey) {
-        handlers.onDictionary(dictionaryKey);
-        return;
-      }
-
-      const stored = handlers.storedText(target);
-      const markup = handlers.storedMarkup(target);
-      const field = element.closest<HTMLElement>(`[${FIELD_ATTRIBUTE}]`);
-      const node = field ? onlyText(field) : undefined;
-      if (stored !== undefined && field && node?.nodeValue?.trim() === stored.trim()) {
-        editInPlace(field, node, stored, target, handlers);
-      } else if (markup !== undefined && field) {
-        handlers.onRichText(target, field, markup);
+      if (choices.length === 1) {
+        open(choices[0], element);
       } else {
-        handlers.onSelect(target);
+        menu.show(choices.map((choice) => ({ label: label(choice), open: () => open(choice, element) })), event.clientX, event.clientY);
       }
     },
     { capture: true },
@@ -489,6 +595,40 @@ function sameDocumentQuery(page: Document, event: SubmitEvent) {
   return action.href;
 }
 
+/**
+ * Whether a field is the item a dictionary text belongs to, such as a button's link around its label:
+ * a field that holds no blocks, around the text or on the element right around the text's own.
+ */
+function pertains(field: Element, dictionary: Element) {
+  return !field.querySelector(`[${BLOCK_ATTRIBUTE}]`) && (field.contains(dictionary) || field.parentElement === dictionary);
+}
+
+/**
+ * What a click on the element may open: its dictionary item and the field it shows, either of them
+ * alone, or the block around it. A field on another document opens that document. Dictionary text
+ * in a field holding blocks, or around a field further in, is the dictionary item's alone.
+ */
+function choicesAt(element: Element): Array<Choice> {
+  const dictionary = element.closest(`[${DICTIONARY_ATTRIBUTE}]`);
+  const key = dictionary?.getAttribute(DICTIONARY_ATTRIBUTE);
+  const field = element.closest(`[${FIELD_ATTRIBUTE}], [${MEDIA_ATTRIBUTE}]`);
+  const choices: Array<Choice> = key ? [{ kind: "dictionary", key }] : [];
+  if (dictionary && (!field || !pertains(field, dictionary))) {
+    return choices;
+  }
+
+  const documentKey = field?.getAttribute(NODE_ATTRIBUTE);
+  const alias = field?.getAttribute(FIELD_ATTRIBUTE);
+  const target = findTarget(element);
+  if (documentKey && alias) {
+    choices.push({ kind: "document", documentKey, alias });
+  } else if (target.alias || (!key && target.blockKey)) {
+    choices.push({ kind: "field", target });
+  }
+
+  return choices;
+}
+
 function findTarget(element: Element): FrameTarget {
   const block = element.closest(`[${BLOCK_ATTRIBUTE}]`);
   const field = element.closest(`[${FIELD_ATTRIBUTE}], [${MEDIA_ATTRIBUTE}]`);
@@ -511,7 +651,7 @@ function findTarget(element: Element): FrameTarget {
 export function patchText(page: Document, changes: Array<TextChange>) {
   for (const { blockKey, alias, before, after } of changes) {
     const scope = blockKey ? `[${BLOCK_ATTRIBUTE}="${blockKey}"] ` : "";
-    for (const element of page.querySelectorAll(`${scope}[${FIELD_ATTRIBUTE}="${alias}"]`)) {
+    for (const element of page.querySelectorAll(`${scope}[${FIELD_ATTRIBUTE}="${alias}"]:not([${NODE_ATTRIBUTE}])`)) {
       const inScope = blockKey || !element.closest(`[${BLOCK_ATTRIBUTE}]`);
       const node = onlyText(element);
       if (!inScope || !node || element.hasAttribute("contenteditable")) {
@@ -536,7 +676,7 @@ export function markInvalid(page: Document, targets: ReadonlyArray<FrameTarget>)
 
   for (const { blockKey, alias } of targets) {
     const scope = blockKey ? `[${BLOCK_ATTRIBUTE}="${blockKey}"]` : "";
-    const selector = alias ? `${scope} [${FIELD_ATTRIBUTE}="${alias}"], ${scope} [${MEDIA_ATTRIBUTE}="${alias}"]` : scope;
+    const selector = alias ? `${scope} [${FIELD_ATTRIBUTE}="${alias}"]:not([${NODE_ATTRIBUTE}]), ${scope} [${MEDIA_ATTRIBUTE}="${alias}"]` : scope;
     const block = blockKey ? page.querySelector(scope) : null;
     for (const element of page.querySelectorAll(selector)) {
       if (!alias || element.closest(`[${BLOCK_ATTRIBUTE}]`) === block) {

@@ -45,7 +45,7 @@ describe("markDictionaryTags", () => {
     expect(document.querySelector("a")!.outerHTML).toBe('<a title="Meira" data-binbraco-dictionary="More.label">Lesa</a>');
   });
 
-  it("leaves a template's own marker and a field's text alone, but strips their tags", () => {
+  it("leaves a template's own marker alone but strips its tag, and marks text in a field", () => {
     document.body.innerHTML = [
       `<p data-binbraco-dictionary="Explicit">${tag("Leita", "General.genSearch")}</p>`,
       `<h2 data-binbraco-field="title">${tag("Fallback", "Title.fallback")}</h2>`,
@@ -56,7 +56,7 @@ describe("markDictionaryTags", () => {
 
     expect(document.body.innerHTML).toBe([
       '<p data-binbraco-dictionary="Explicit">Leita</p>',
-      '<h2 data-binbraco-field="title">Fallback</h2>',
+      '<h2 data-binbraco-field="title" data-binbraco-dictionary="Title.fallback">Fallback</h2>',
       '<div data-binbraco-field="blocks"><section data-binbraco-block="b1"><em data-binbraco-dictionary="Badge.new">Nýtt</em></section></div>',
     ].join(""));
   });

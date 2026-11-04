@@ -24,6 +24,7 @@ namespace Binbraco.Controllers
         VisualEditorSessionFactory sessionFactory,
         VisualEditorSessionStore sessionStore,
         VisualEditorFrontends frontends,
+        LinkedDrafts linkedDrafts,
         IPublishedContentCache contentCache,
         IApiContentRouteBuilder routeBuilder) : BinbracoApiControllerBase
     {
@@ -93,6 +94,76 @@ namespace Binbraco.Controllers
         }
 
         /// <summary>
+        /// Links a document the user saved a draft of from the page's Visual tab, so the page renders
+        /// that draft and publishing the page publishes it.
+        /// </summary>
+        [HttpPost("visual-editor/linked-drafts")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> LinkDraft(LinkDraftRequest request)
+        {
+            if (!await IsAllowedAsync(ActionUpdate.ActionLetter, request.DocumentKey)
+                || !await IsAllowedAsync(ActionUpdate.ActionLetter, request.LinkedKey))
+            {
+                return Forbid();
+            }
+
+            if (await contentEditingService.GetAsync(request.LinkedKey) is null)
+            {
+                return NotFound();
+            }
+
+            if (request.LinkedKey != request.DocumentKey)
+            {
+                linkedDrafts.Link(request.DocumentKey, request.LinkedKey);
+            }
+
+            return Ok();
+        }
+
+        /// <summary>The linked documents that still have changes to publish with the page.</summary>
+        [HttpGet("visual-editor/linked-drafts/{documentKey:guid}")]
+        [ProducesResponseType<IEnumerable<LinkedDraft>>(StatusCodes.Status200OK)]
+        public async Task<IActionResult> GetLinkedDrafts(Guid documentKey, string? culture)
+        {
+            if (!await IsAllowedAsync(ActionBrowse.ActionLetter, documentKey))
+            {
+                return Forbid();
+            }
+
+            var drafts = new List<LinkedDraft>();
+            foreach (Guid key in linkedDrafts.Get(documentKey))
+            {
+                if (await contentEditingService.GetAsync(key) is { Trashed: false, Edited: true } content)
+                {
+                    drafts.Add(new LinkedDraft(key, (culture is null ? null : content.GetCultureName(culture)) ?? content.Name ?? string.Empty));
+                }
+            }
+
+            return Ok(drafts);
+        }
+
+        /// <summary>Leaves a linked document's draft out of the page's next publish.</summary>
+        [HttpDelete("visual-editor/linked-drafts/{documentKey:guid}/{linkedKey:guid}")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        public async Task<IActionResult> UnlinkDraft(Guid documentKey, Guid linkedKey)
+        {
+            if (!await IsAllowedAsync(ActionUpdate.ActionLetter, documentKey))
+            {
+                return Forbid();
+            }
+
+            linkedDrafts.Unlink(documentKey, [linkedKey]);
+            return Ok();
+        }
+
+        private async Task<bool> IsAllowedAsync(string permission, Guid documentKey) =>
+            (await authorizationService.AuthorizeAsync(
+                User,
+                ContentPermissionResource.WithKeys(permission, documentKey),
+                AuthorizationPolicies.ContentPermissionByResource)).Succeeded;
+
+        /// <summary>
         /// The path the frontend would serve the document at, built as the Delivery API builds
         /// <c>route.path</c> in preview, so an unpublished document gets <c>/preview-{key}/</c>.
         /// </summary>
@@ -138,6 +209,16 @@ namespace Binbraco.Controllers
         /// </summary>
         public bool Frame { get; init; }
     }
+
+    public sealed class LinkDraftRequest
+    {
+        /// <summary>The page whose Visual tab the draft was saved from.</summary>
+        public required Guid DocumentKey { get; init; }
+
+        public required Guid LinkedKey { get; init; }
+    }
+
+    public sealed record LinkedDraft(Guid Key, string Name);
 
     /// <param name="Url">
     /// The frame URL. For a headless frontend it is present only when <see cref="CreateVisualEditorSessionRequest.Frame"/> asked for it.

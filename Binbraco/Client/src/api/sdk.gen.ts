@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { PostVisualEditorSessionsData, PostVisualEditorSessionsErrors, PostVisualEditorSessionsResponses } from './types.gen';
+import type { DeleteVisualEditorLinkedDraftsByDocumentKeyByLinkedKeyData, DeleteVisualEditorLinkedDraftsByDocumentKeyByLinkedKeyErrors, DeleteVisualEditorLinkedDraftsByDocumentKeyByLinkedKeyResponses, GetVisualEditorLinkedDraftsByDocumentKeyData, GetVisualEditorLinkedDraftsByDocumentKeyErrors, GetVisualEditorLinkedDraftsByDocumentKeyResponses, PostVisualEditorLinkedDraftsData, PostVisualEditorLinkedDraftsErrors, PostVisualEditorLinkedDraftsResponses, PostVisualEditorSessionsData, PostVisualEditorSessionsErrors, PostVisualEditorSessionsResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -17,6 +17,28 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
      */
     meta?: keyof ClientMeta extends never ? Record<string, unknown> : ClientMeta;
 };
+
+export const postVisualEditorLinkedDrafts = <ThrowOnError extends boolean = true>(options: Options<PostVisualEditorLinkedDraftsData, ThrowOnError>): RequestResult<PostVisualEditorLinkedDraftsResponses, PostVisualEditorLinkedDraftsErrors, ThrowOnError> => (options.client ?? client).post<PostVisualEditorLinkedDraftsResponses, PostVisualEditorLinkedDraftsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/umbraco/binbraco/api/v1/visual-editor/linked-drafts',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+export const getVisualEditorLinkedDraftsByDocumentKey = <ThrowOnError extends boolean = true>(options: Options<GetVisualEditorLinkedDraftsByDocumentKeyData, ThrowOnError>): RequestResult<GetVisualEditorLinkedDraftsByDocumentKeyResponses, GetVisualEditorLinkedDraftsByDocumentKeyErrors, ThrowOnError> => (options.client ?? client).get<GetVisualEditorLinkedDraftsByDocumentKeyResponses, GetVisualEditorLinkedDraftsByDocumentKeyErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/umbraco/binbraco/api/v1/visual-editor/linked-drafts/{documentKey}',
+    ...options
+});
+
+export const deleteVisualEditorLinkedDraftsByDocumentKeyByLinkedKey = <ThrowOnError extends boolean = true>(options: Options<DeleteVisualEditorLinkedDraftsByDocumentKeyByLinkedKeyData, ThrowOnError>): RequestResult<DeleteVisualEditorLinkedDraftsByDocumentKeyByLinkedKeyResponses, DeleteVisualEditorLinkedDraftsByDocumentKeyByLinkedKeyErrors, ThrowOnError> => (options.client ?? client).delete<DeleteVisualEditorLinkedDraftsByDocumentKeyByLinkedKeyResponses, DeleteVisualEditorLinkedDraftsByDocumentKeyByLinkedKeyErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/umbraco/binbraco/api/v1/visual-editor/linked-drafts/{documentKey}/{linkedKey}',
+    ...options
+});
 
 export const postVisualEditorSessions = <ThrowOnError extends boolean = true>(options: Options<PostVisualEditorSessionsData, ThrowOnError>): RequestResult<PostVisualEditorSessionsResponses, PostVisualEditorSessionsErrors, ThrowOnError> => (options.client ?? client).post<PostVisualEditorSessionsResponses, PostVisualEditorSessionsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

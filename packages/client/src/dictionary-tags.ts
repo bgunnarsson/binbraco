@@ -1,4 +1,4 @@
-import { BLOCK_ATTRIBUTE, DICTIONARY_ATTRIBUTE, FIELD_ATTRIBUTE } from "./attributes.js";
+import { DICTIONARY_ATTRIBUTE } from "./attributes.js";
 
 const START = "\u2063";
 const DIGITS = ["\u200B", "\u200C", "\u200D", "\u2060"];
@@ -28,15 +28,12 @@ function untag(text: string) {
   return { clean, key };
 }
 
-/** A field's own text is content, so only text outside one, or in a field holding blocks, is a dictionary item's. */
-function inField(element: Element) {
-  const field = element.closest(`[${FIELD_ATTRIBUTE}]`);
-  return !!field && !field.querySelector(`[${BLOCK_ATTRIBUTE}]`);
-}
-
-/** A template's own `bb-dictionary` wins. */
+/**
+ * A template's own `bb-dictionary` wins. Text in a field is marked too, such as a button's label in
+ * its link, and a click there asks which of the two it means.
+ */
 function mark(element: Element | null, key: string | undefined) {
-  if (element && key && !UNMARKED.has(element.localName) && !element.hasAttribute(DICTIONARY_ATTRIBUTE) && !inField(element)) {
+  if (element && key && !UNMARKED.has(element.localName) && !element.hasAttribute(DICTIONARY_ATTRIBUTE)) {
     element.setAttribute(DICTIONARY_ATTRIBUTE, key);
   }
 }

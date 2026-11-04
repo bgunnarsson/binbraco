@@ -6,6 +6,9 @@ using Umbraco.Cms.Core.Composing;
 using Umbraco.Cms.Core.DeliveryApi;
 using Umbraco.Cms.Core.DependencyInjection;
 using Umbraco.Cms.Core.Dictionary;
+using Umbraco.Cms.Core.Notifications;
+using Umbraco.Cms.Core.PublishedCache;
+using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Web.Common.ApplicationBuilder;
 using Umbraco.Extensions;
 
@@ -21,6 +24,8 @@ public class VisualEditorComposer : IComposer
         builder.Services.AddSingleton<VisualEditorSessionStore>();
         builder.Services.AddSingleton<VisualEditorFrontends>();
         builder.Services.AddSingleton<PreviewResponseFilter>();
+        builder.Services.AddSingleton<LinkedDrafts>();
+        builder.AddNotificationAsyncHandler<ContentPublishedNotification, LinkedDraftsPublisher>();
         builder.Services.AddScoped<VisualEditorSessionFactory>();
         builder.ContentFinders().Insert<VisualEditorContentFinder>();
         builder.Services.Configure<UmbracoPipelineOptions>(options => options.AddFilter(new UmbracoPipelineFilter(nameof(VisualEditorRedirectMiddleware))
@@ -31,11 +36,13 @@ public class VisualEditorComposer : IComposer
             new VisualEditorPreviewService(inner, provider.GetRequiredService<IHttpContextAccessor>()));
         Decorate<ICultureDictionaryFactory>(builder.Services, (provider, inner) =>
             new VisualEditorCultureDictionaryFactory(inner, provider.GetRequiredService<IHttpContextAccessor>()));
+        Decorate<IPublishedContentCache>(builder.Services, (provider, inner) =>
+            new VisualEditorContentCache(inner, provider.GetRequiredService<IHttpContextAccessor>(), provider.GetRequiredService<IIdKeyMap>()));
     }
 
     /// <summary>
     /// Wraps whichever registration is last. <c>AddDeliveryApi()</c> registers its own preview service
-    /// and the core its dictionary factory, so both have to run before composers, as Umbraco's templates call them.
+    /// and the core its dictionary factory and content cache, so these have to run before composers, as Umbraco's templates call them.
     /// </summary>
     private static void Decorate<TService>(IServiceCollection services, Func<IServiceProvider, TService, TService> decorate)
         where TService : class
