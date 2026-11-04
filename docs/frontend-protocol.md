@@ -31,6 +31,24 @@ the Visual tab's frame, so the public site's markup has none.
 A field inside a block belongs to that block. The field that holds a block list is not a field of the
 blocks inside it.
 
+### Dictionary tags
+
+A dictionary value can also say which item it is when no template can mark the element, such as a
+label passed into a shared partial. In a Visual tab request, `DictionaryTag.Tag(key, value)` appends
+the key to the value in invisible characters:
+
+- `U+2063`, then each byte of the key's UTF-8 as four base-4 digits, most significant first, with
+  `U+200B`, `U+200C`, `U+200D` and `U+2060` as 0 to 3, then `U+2064`.
+- An empty value and any other request get the value unchanged.
+
+The page client reads tags from the page, from markup added later and from fetched pages, and takes
+them out. It marks the parent of a tagged text, or else the element with a tagged attribute, with
+`data-binbraco-dictionary`. It leaves alone an element that already has one, and text in a field
+that holds no blocks, because that is content. Only a text's first tag marks it.
+
+Code that uses a dictionary value as data, in a comparison, a class name or a URL, must take the
+untagged value, because the tag changes the string.
+
 The page client adds these itself. A frontend must not set them, and comparisons ignore them:
 
 | Attribute | Meaning |

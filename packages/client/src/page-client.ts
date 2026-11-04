@@ -1,3 +1,4 @@
+import { markDictionaryTags } from "./dictionary-tags.js";
 import { identify } from "./element-ids.js";
 import { fetchPage } from "./fetch-page.js";
 import { clearMedia, markMedia } from "./media-fields.js";
@@ -182,8 +183,15 @@ export function connectPage(page: Document, { backoffice, capabilities, render }
     }
   });
 
-  // Markers can appear after data loads, and frameworks swap images in place.
-  new MutationObserver(markMediaSoon).observe(page.body, {
+  // Markers can appear after data loads, and frameworks swap images in place. Markup a script loads
+  // from the server, such as a filtered list, brings its own dictionary tags.
+  markDictionaryTags(page);
+  new MutationObserver((records) => {
+    for (const record of records) {
+      record.addedNodes.forEach(markDictionaryTags);
+    }
+    markMediaSoon();
+  }).observe(page.body, {
     childList: true,
     subtree: true,
     attributes: true,
