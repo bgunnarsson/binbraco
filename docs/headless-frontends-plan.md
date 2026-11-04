@@ -405,5 +405,7 @@ React island.
 
 - Plain SSR setups other than Next, such as Remix: they should work through `@bgunnarsson/binbraco-client` and
   the helper, but are not tested here.
-- Vue, Svelte or other frontends. The protocol allows them; nothing is built.
+- Svelte or other frontends. The protocol allows them; nothing is built.
+- Vue was added after this plan as `@bgunnarsson/binbraco-vue` and `examples/vite-vue`, the same shape as the
+  React package: `<BinbracoPreview cms>` and `useBinbracoContent(load, deps)`.
 - Making headless the default. Binbraco stays Razor-first.
