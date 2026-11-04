@@ -8,6 +8,7 @@ using Umbraco.Cms.Core.DeliveryApi;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Cms.Core.PublishedCache;
+using Umbraco.Cms.Core.Routing;
 using Umbraco.Cms.Core.Security;
 using Umbraco.Cms.Core.Security.Authorization;
 using Umbraco.Cms.Core.Services;
@@ -26,7 +27,8 @@ namespace Binbraco.Controllers
         VisualEditorFrontends frontends,
         LinkedDrafts linkedDrafts,
         IPublishedContentCache contentCache,
-        IApiContentRouteBuilder routeBuilder) : BinbracoApiControllerBase
+        IApiContentRouteBuilder routeBuilder,
+        IPublishedUrlInfoProvider urlInfoProvider) : BinbracoApiControllerBase
     {
         [HttpPost("visual-editor/sessions")]
         [ProducesResponseType<CreateVisualEditorSessionResponse>(StatusCodes.Status200OK)]
@@ -87,7 +89,7 @@ namespace Binbraco.Controllers
                 return Ok(new CreateVisualEditorSessionResponse(frameUrl, null, VisualEditorFrontends.Origin(frontend.Url)));
             }
 
-            string url = $"/?{Constants.VisualEditorTokenParameter}={token}";
+            string url = $"{await PagePathAsync(content, request.Culture)}?{Constants.VisualEditorTokenParameter}={token}";
             string? publishedUrl = content.Published ? $"{url}&{Constants.VisualEditorPublishedParameter}=true" : null;
 
             return Ok(new CreateVisualEditorSessionResponse(url, publishedUrl, null));
@@ -172,6 +174,24 @@ namespace Binbraco.Controllers
             HttpContext.Items[Constants.VisualEditorPreviewItem] = true;
             IPublishedContent? draft = await contentCache.GetByIdAsync(documentKey, preview: true);
             return draft is null ? null : routeBuilder.Build(draft, culture)?.Path;
+        }
+
+        /// <summary>
+        /// The path the document is served at, so a form or link that asks for the page again finds it
+        /// in the frame as it would live. The token routes any path to the document, so one with no URL
+        /// yet, such as one never published, is served at the root.
+        /// </summary>
+        private async Task<string> PagePathAsync(IContent content, string? culture)
+        {
+            foreach (UrlInfo info in await urlInfoProvider.GetAllAsync(content, culture))
+            {
+                if (info.Url is { } url)
+                {
+                    return url.IsAbsoluteUri ? url.AbsolutePath : url.OriginalString.Split('?', '#')[0];
+                }
+            }
+
+            return "/";
         }
 
         /// <summary>Keeps the browser's pass, because its open frames are using it.</summary>

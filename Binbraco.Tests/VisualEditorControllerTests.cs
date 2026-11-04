@@ -14,6 +14,7 @@ using Umbraco.Cms.Core.Models.DeliveryApi;
 using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Cms.Core.PropertyEditors;
 using Umbraco.Cms.Core.PublishedCache;
+using Umbraco.Cms.Core.Routing;
 using Umbraco.Cms.Core.Security;
 using Umbraco.Cms.Core.Security.Authorization;
 using Umbraco.Cms.Core.Services;
@@ -28,6 +29,7 @@ public sealed class VisualEditorControllerTests
     private const string Frontend = "https://www.example.is";
 
     private readonly VisualEditorSessionStore _store = new(new MemoryCache(new MemoryCacheOptions()));
+    private readonly HashSet<UrlInfo> _urls = [];
 
     [Fact]
     public async Task A_browse_only_users_session_ignores_their_values()
@@ -65,6 +67,19 @@ public sealed class VisualEditorControllerTests
         Assert.Equal("Unsaved name", session.Name);
         Assert.Contains("title", session.SourceValues.Keys);
         Assert.Null(response.FrontendOrigin);
+    }
+
+    [Fact]
+    public async Task A_razor_frame_is_served_at_the_documents_own_path_or_the_root_without_one()
+    {
+        VisualEditorController controller = Controller(mayUpdate: true, hasTemplate: true);
+
+        Assert.StartsWith("/?binbraco-preview=", Ok(await controller.CreateSession(Request())).Url);
+
+        _urls.Add(UrlInfo.AsMessage("This document is not published.", "Default"));
+        _urls.Add(UrlInfo.AsUrl("/is/tilbodsbeidni/", "Default", "is-IS"));
+
+        Assert.StartsWith("/is/tilbodsbeidni/?binbraco-preview=", Ok(await controller.CreateSession(Request())).Url);
     }
 
     [Fact]
@@ -165,6 +180,9 @@ public sealed class VisualEditorControllerTests
         routeBuilder.Build(draft, Arg.Any<string?>())
             .Returns(new ApiContentRoute($"/preview-{DocumentKey:D}/", new ApiContentStartItem(SiteRoot, "home")));
 
+        IPublishedUrlInfoProvider urlInfoProvider = Substitute.For<IPublishedUrlInfoProvider>();
+        urlInfoProvider.GetAllAsync(content, Arg.Any<string?>()).Returns(_ => _urls);
+
         var controller = new VisualEditorController(
             authorization,
             Substitute.For<IBackOfficeSecurityAccessor>(),
@@ -176,7 +194,8 @@ public sealed class VisualEditorControllerTests
             new VisualEditorFrontends(options, navigation),
             new LinkedDrafts(Substitute.For<IKeyValueService>(), new MemoryCache(new MemoryCacheOptions())),
             contentCache,
-            routeBuilder);
+            routeBuilder,
+            urlInfoProvider);
 
         var httpContext = new DefaultHttpContext();
         httpContext.Request.Scheme = "https";

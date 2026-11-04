@@ -73,7 +73,7 @@ Response:
 
 | Field | Razor document | Document under a configured root |
 | --- | --- | --- |
-| `url` | `/?binbraco-preview=<token>`, as before | The frame URL with a fresh ticket when `frame` was `true`, otherwise `null` |
+| `url` | `<path>?binbraco-preview=<token>`: the document's own path, or `/` when it has no URL yet, so a form or link asking for the page again stays on it | The frame URL with a fresh ticket when `frame` was `true`, otherwise `null` |
 | `publishedUrl` | The live page, for Changes, when published | `null`: headless Changes is phase 6 |
 | `frontendOrigin` | `null` | The frontend's origin: the only `postMessage` target |
 
