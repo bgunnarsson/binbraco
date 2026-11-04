@@ -106,29 +106,6 @@ function sidePanelIcon(side: Side, shown: boolean) {
   `;
 }
 
-/** Documents already sent on to their Content view, so one without it shows the message instead of coming back. */
-const sentToContent = new Set<string>();
-
-/**
- * Leaves the Visual tab for the Content tab, for a document with nothing to preview, such as a
- * settings node without a template. Only once per document: one whose Content tab is not there,
- * because it has no properties, would come straight back here.
- */
-function openContentView(documentKey: string) {
-  if (sentToContent.has(documentKey)) {
-    return false;
-  }
-
-  // The first tab, which this is, is served at the workspace's own path, with no view in it. The URL
-  // only ever ends with the innermost workspace, such as a document opened in the sidebar.
-  const base = location.pathname.replace(/\/$/, "");
-  const path = base.endsWith("/view/visual") ? `${base.slice(0, -"/visual".length)}/content` : `${base}/view/content`;
-
-  sentToContent.add(documentKey);
-  history.replaceState(history.state, "", `${path}${location.search}`);
-  return true;
-}
-
 @customElement("binbraco-visual-editor-workspace-view")
 export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElement {
   #workspace?: typeof UMB_DOCUMENT_WORKSPACE_CONTEXT.TYPE;
@@ -516,7 +493,7 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
       }
 
       const status = (error as { status?: number }).status;
-      if (status === 409 && openContentView(documentKey)) {
+      if (status === 409 && this.#openContentView()) {
         return;
       }
 
@@ -524,6 +501,26 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
         ? "This document has no template, so there is nothing to preview."
         : "The preview could not be rendered.";
     }
+  }
+
+  /**
+   * Leaves for the Content tab, for a document with nothing to preview, such as a settings node
+   * without a template. The tab's own link is followed, from the workspace this view is in, so a
+   * document opened in the sidebar switches there; one with no Content tab keeps the message.
+   */
+  #openContentView() {
+    let host: Node | undefined = this;
+    while (host && (host as Element).localName !== "umb-workspace-editor") {
+      host = (host.getRootNode() as ShadowRoot).host;
+    }
+
+    const href = (host as Element | undefined)?.shadowRoot?.querySelector('uui-tab[href$="/view/content"]')?.getAttribute("href");
+    if (!href) {
+      return false;
+    }
+
+    history.replaceState(history.state, "", href);
+    return true;
   }
 
   /**
