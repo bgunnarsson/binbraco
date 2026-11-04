@@ -7,7 +7,6 @@ using Umbraco.Cms.Core.DeliveryApi;
 using Umbraco.Cms.Core.DependencyInjection;
 using Umbraco.Cms.Core.Dictionary;
 using Umbraco.Cms.Core.Notifications;
-using Umbraco.Cms.Core.PublishedCache;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Web.Common.ApplicationBuilder;
 using Umbraco.Extensions;
@@ -36,13 +35,13 @@ public class VisualEditorComposer : IComposer
             new VisualEditorPreviewService(inner, provider.GetRequiredService<IHttpContextAccessor>()));
         Decorate<ICultureDictionaryFactory>(builder.Services, (provider, inner) =>
             new VisualEditorCultureDictionaryFactory(inner, provider.GetRequiredService<IHttpContextAccessor>()));
-        Decorate<IPublishedContentCache>(builder.Services, (provider, inner) =>
-            new VisualEditorContentCache(inner, provider.GetRequiredService<IHttpContextAccessor>(), provider.GetRequiredService<IIdKeyMap>()));
+        Decorate<IPreviewService>(builder.Services, (provider, inner) =>
+            new VisualEditorDraftPreviewService(inner, provider.GetRequiredService<IHttpContextAccessor>()));
     }
 
     /// <summary>
     /// Wraps whichever registration is last. <c>AddDeliveryApi()</c> registers its own preview service
-    /// and the core its dictionary factory and content cache, so these have to run before composers, as Umbraco's templates call them.
+    /// and the core its dictionary factory and preview service, so these have to run before composers, as Umbraco's templates call them.
     /// </summary>
     private static void Decorate<TService>(IServiceCollection services, Func<IServiceProvider, TService, TService> decorate)
         where TService : class

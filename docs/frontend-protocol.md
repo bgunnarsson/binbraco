@@ -63,7 +63,9 @@ A click on one sends `document` instead of `select`, and the backoffice opens th
 Umbraco's editor in a sidebar. If the editor saves there, the document is linked to the page:
 
 - The page's Visual tab renders the linked document's draft, wherever a template reads it from, and
-  Changes compares it with the published version.
+  Changes compares it with the published version. The Visual tab renders in Umbraco's preview mode,
+  as Umbraco's own preview does, so every document a template looks up is read as its draft, and a
+  picker on the page never holds a document the template's own lookup cannot find.
 - Publishing the page, from any tab, publishes the linked drafts as the same user: every culture with
   changes, or the cultures the page was published in when both vary. A draft the user may not
   publish, or that fails, stays linked and the user is told. A scheduled publish leaves them for

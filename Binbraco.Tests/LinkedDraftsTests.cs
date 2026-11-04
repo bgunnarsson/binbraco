@@ -1,5 +1,4 @@
 using Binbraco.VisualEditor;
-using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Caching.Memory;
 using NSubstitute;
 using Umbraco.Cms.Core;
@@ -7,9 +6,7 @@ using Umbraco.Cms.Core.Events;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Models.ContentPublishing;
 using Umbraco.Cms.Core.Models.Membership;
-using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Cms.Core.Notifications;
-using Umbraco.Cms.Core.PublishedCache;
 using Umbraco.Cms.Core.Security;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Core.Services.AuthorizationStatus;
@@ -52,55 +49,6 @@ public sealed class LinkedDraftsTests
 
         Assert.Empty(linkedDrafts.Get(Page));
         Assert.Empty(Create().Get(Page));
-    }
-
-    public sealed class ContentCache
-    {
-        private readonly IPublishedContentCache _inner = Substitute.For<IPublishedContentCache>();
-        private readonly IIdKeyMap _idKeyMap = Substitute.For<IIdKeyMap>();
-        private readonly DefaultHttpContext _httpContext = new();
-        private readonly VisualEditorContentCache _cache;
-
-        public ContentCache()
-        {
-            var accessor = Substitute.For<IHttpContextAccessor>();
-            accessor.HttpContext.Returns(_httpContext);
-            _idKeyMap.GetKeyForId(7, UmbracoObjectTypes.Document).Returns(Attempt.Succeed(Settings));
-            _cache = new VisualEditorContentCache(_inner, accessor, _idKeyMap);
-        }
-
-        private void RenderingWithDrafts() => _httpContext.Items[Constants.VisualEditorDraftsItem] = (IReadOnlySet<Guid>)new HashSet<Guid> { Settings };
-
-        [Fact]
-        public async Task A_linked_document_reads_as_its_draft_however_it_is_asked_for()
-        {
-            RenderingWithDrafts();
-
-            _cache.GetById(Settings);
-            _cache.GetById(false, Settings);
-            _cache.GetById(7);
-            await _cache.GetByIdAsync(Settings);
-
-            _inner.Received(2).GetById(true, Settings);
-            _inner.Received(1).GetById(true, 7);
-            await _inner.Received(1).GetByIdAsync(Settings, true);
-        }
-
-        [Fact]
-        public async Task Other_documents_and_requests_read_as_they_would()
-        {
-            Guid other = Guid.NewGuid();
-            RenderingWithDrafts();
-            _cache.GetById(false, other);
-            await _cache.GetByIdAsync(other);
-
-            _httpContext.Items.Clear();
-            _cache.GetById(Settings);
-
-            _inner.Received(1).GetById(false, other);
-            await _inner.Received(1).GetByIdAsync(other, null);
-            _inner.Received(1).GetById(Settings);
-        }
     }
 
     public sealed class Publisher

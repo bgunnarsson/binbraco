@@ -17,8 +17,7 @@ public sealed class VisualEditorContentFinder(
     IHttpContextAccessor httpContextAccessor,
     IUmbracoContextAccessor umbracoContextAccessor,
     IPublishedModelFactory publishedModelFactory,
-    VisualEditorSessionStore sessionStore,
-    LinkedDrafts linkedDrafts) : IContentFinder
+    VisualEditorSessionStore sessionStore) : IContentFinder
 {
     public async Task<bool> TryFindContent(IPublishedRequestBuilder request)
     {
@@ -51,7 +50,7 @@ public sealed class VisualEditorContentFinder(
         httpContext.Items[Constants.VisualEditorRequestItem] = true;
         if (!published)
         {
-            httpContext.Items[Constants.VisualEditorDraftsItem] = linkedDrafts.Get(session.DocumentKey);
+            httpContext.Items[Constants.VisualEditorPreviewItem] = true;
         }
 
         httpContext.Response.Headers["X-Robots-Tag"] = "noindex";
