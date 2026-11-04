@@ -421,4 +421,24 @@ describe("dictionary text on the page", () => {
     expect(opened).toHaveBeenCalledTimes(1);
     expect(handlers.onDictionary).not.toHaveBeenCalled();
   });
+
+  it("offers a form's own label and button beside their translations, so a multi-step form can be gone through", () => {
+    const { frame, handlers } = connect([
+      '<form><label><input id="lcl" type="radio" name="type" value="LCL"><span data-binbraco-dictionary="lcl">LCL/LCL</span></label>',
+      '<button id="next"><span data-binbraco-dictionary="next">Next</span></button></form>',
+    ].join(""));
+    const submitted = vi.fn((event: Event) => event.preventDefault());
+    frame.querySelector("form")!.addEventListener("submit", submitted);
+
+    click(frame.querySelector('[data-binbraco-dictionary="lcl"]')!);
+    expect(menuItems(frame).map((item) => item.textContent)).toEqual(["Translation: lcl", "Select: LCL/LCL"]);
+    (menuItems(frame)[1] as HTMLElement).click();
+    expect(frame.querySelector<HTMLInputElement>("#lcl")!.checked).toBe(true);
+
+    click(frame.querySelector('[data-binbraco-dictionary="next"]')!);
+    expect(menuItems(frame).map((item) => item.textContent)).toEqual(["Translation: next", "Click the button: Next"]);
+    (menuItems(frame)[1] as HTMLElement).click();
+    expect(submitted).toHaveBeenCalledTimes(1);
+    expect(handlers.onDictionary).not.toHaveBeenCalled();
+  });
 });

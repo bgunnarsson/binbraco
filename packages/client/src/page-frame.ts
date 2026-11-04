@@ -25,9 +25,10 @@ const TEXT_NODE = 3;
 const CONTROLS = "a[href], button, summary, label, select, input, textarea, [role=button]";
 /**
  * The page's own controls that show or hide something, such as a dropdown's button, which an editor
- * may need to open to reach what is inside. Any other button is only offered for editing.
+ * may need to open to reach what is inside, and a form's own, so a multi-step form can be gone
+ * through. Any other button is only offered for editing.
  */
-const PAGE_CONTROLS = "summary, select, [aria-expanded], [aria-haspopup], [aria-controls]";
+const PAGE_CONTROLS = "summary, select, [aria-expanded], [aria-haspopup], [aria-controls], form :is(button, input, label, textarea)";
 
 /** One thing a click may open, when the clicked item shows more than one. */
 type Choice =
@@ -413,7 +414,8 @@ function label(choice: Choice) {
         || choice.control.getAttribute("aria-label")
         || choice.control.getAttribute("title")
         || "";
-      return name ? `Click the button: ${name.length > 40 ? `${name.slice(0, 40)}…` : name}` : "Click the button";
+      const action = choice.control.matches("label, input[type=radio], input[type=checkbox]") ? "Select" : "Click the button";
+      return name ? `${action}: ${name.length > 40 ? `${name.slice(0, 40)}…` : name}` : action;
     }
   }
 }

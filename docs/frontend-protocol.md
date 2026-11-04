@@ -47,7 +47,10 @@ click inside the container goes to what is inside it.
 
 A click on something editable inside one of the page's toggles, such as a dropdown's button
 (`aria-expanded`, `aria-haspopup`, `aria-controls`, `summary` or `select`), also offers "Click the
-button", which clicks it for the page, so what the dropdown holds can be reached.
+button", which clicks it for the page, so what the dropdown holds can be reached. A form's own
+button, input, label or text area does the same, offering "Select" for a label, a radio button or a
+checkbox, so a multi-step form can be gone through. A GET form that asks for the same page again,
+such as one whose next step comes from the query, loads that step with the preview kept.
 
 ### Fields on other documents
 
