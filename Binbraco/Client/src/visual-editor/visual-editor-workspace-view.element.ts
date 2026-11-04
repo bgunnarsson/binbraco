@@ -106,6 +106,25 @@ function sidePanelIcon(side: Side, shown: boolean) {
   `;
 }
 
+/** Documents already sent on to their Content view, so one without it shows the message instead of coming back. */
+const sentToContent = new Set<string>();
+
+/**
+ * Leaves the Visual tab for the Content tab, for a document with nothing to preview, such as a
+ * settings node without a template. Only once per document: one whose Content tab is not there,
+ * because it has no properties, would come straight back here.
+ */
+function openContentView(documentKey: string) {
+  const path = location.pathname.replace(/\/view\/visual(\/.*)?$/, "/view/content");
+  if (path === location.pathname || sentToContent.has(documentKey)) {
+    return false;
+  }
+
+  sentToContent.add(documentKey);
+  history.replaceState(history.state, "", `${path}${location.search}`);
+  return true;
+}
+
 @customElement("binbraco-visual-editor-workspace-view")
 export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElement {
   #workspace?: typeof UMB_DOCUMENT_WORKSPACE_CONTEXT.TYPE;
@@ -493,6 +512,10 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
       }
 
       const status = (error as { status?: number }).status;
+      if (status === 409 && openContentView(documentKey)) {
+        return;
+      }
+
       this._message = status === 409
         ? "This document has no template, so there is nothing to preview."
         : "The preview could not be rendered.";
