@@ -26,7 +26,8 @@ const CONTROLS = "a[href], button, summary, label, select, input, textarea, [rol
 /**
  * The page's own controls that show or hide something, such as a dropdown's button, which an editor
  * may need to open to reach what is inside, and a form's own, so a multi-step form can be gone
- * through. Any other button is only offered for editing.
+ * through. A link that asks for this page again, such as a form's Back, is one too. Any other button
+ * is only offered for editing.
  */
 const PAGE_CONTROLS = "summary, select, [aria-expanded], [aria-haspopup], [aria-controls], form :is(button, input, label, textarea)";
 
@@ -414,7 +415,9 @@ function label(choice: Choice) {
         || choice.control.getAttribute("aria-label")
         || choice.control.getAttribute("title")
         || "";
-      const action = choice.control.matches("label, input[type=radio], input[type=checkbox]") ? "Select" : "Click the button";
+      const action = choice.control.matches("a[href]")
+        ? "Follow the link"
+        : choice.control.matches("label, input[type=radio], input[type=checkbox]") ? "Select" : "Click the button";
       return name ? `${action}: ${name.length > 40 ? `${name.slice(0, 40)}…` : name}` : action;
     }
   }
@@ -507,6 +510,12 @@ export function connectFrame(page: Document, handlers: FrameHandlers) {
 
   const open = (choice: Choice, element: Element) => {
     if (choice.kind === "page") {
+      const url = samePageLink(page, choice.control);
+      if (url) {
+        page.defaultView!.location.assign(url);
+        return;
+      }
+
       passing = true;
       try {
         choice.control.click();
@@ -549,7 +558,8 @@ export function connectFrame(page: Document, handlers: FrameHandlers) {
       }
 
       const choices = choicesAt(element);
-      const control = element.closest<HTMLElement>(PAGE_CONTROLS);
+      const link = element.closest<HTMLElement>("a[href]");
+      const control = element.closest<HTMLElement>(PAGE_CONTROLS) ?? (link && samePageLink(page, link) ? link : null);
       if (choices.length > 0 && control) {
         choices.push({ kind: "page", control });
       }
@@ -558,8 +568,12 @@ export function connectFrame(page: Document, handlers: FrameHandlers) {
 
       // Nothing here to edit, so the page's own menus, dropdowns and forms get the click. Only leaving the page is stopped.
       if (choices.length === 0) {
-        if (element.closest("a[href]")) {
+        if (link) {
           event.preventDefault();
+          const url = samePageLink(page, link);
+          if (url) {
+            page.defaultView!.location.assign(url);
+          }
         }
         return;
       }
@@ -622,12 +636,34 @@ function sameDocumentQuery(page: Document, event: SubmitEvent) {
 
   const fields = [...new FormData(form, submitter)].flatMap(([name, value]) => (typeof value === "string" ? [[name, value]] : []));
   action.search = new URLSearchParams(fields).toString();
-  const preview = current.searchParams.get(PREVIEW_PARAMETER);
-  if (preview) {
-    action.searchParams.set(PREVIEW_PARAMETER, preview);
+  return withPreview(current, action);
+}
+
+/** Where a link asking for this page again goes, such as a multi-step form's Back, with the preview kept. */
+function samePageLink(page: Document, link: HTMLElement) {
+  if (!link.matches("a[href]")) {
+    return undefined;
   }
 
-  return action.href;
+  const current = new URL(page.defaultView!.location.href);
+  const url = new URL(link.getAttribute("href")!, current);
+  if (url.origin !== current.origin || url.pathname !== current.pathname) {
+    return undefined;
+  }
+
+  // Only a hash, as a script's `href="#"` button has, asks for nothing new.
+  const href = withPreview(current, url);
+  url.hash = current.hash = "";
+  return url.href === current.href ? undefined : href;
+}
+
+function withPreview(current: URL, url: URL) {
+  const preview = current.searchParams.get(PREVIEW_PARAMETER);
+  if (preview) {
+    url.searchParams.set(PREVIEW_PARAMETER, preview);
+  }
+
+  return url.href;
 }
 
 /**

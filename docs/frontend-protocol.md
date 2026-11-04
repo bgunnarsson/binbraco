@@ -50,7 +50,9 @@ A click on something editable inside one of the page's toggles, such as a dropdo
 button", which clicks it for the page, so what the dropdown holds can be reached. A form's own
 button, input, label or text area does the same, offering "Select" for a label, a radio button or a
 checkbox, so a multi-step form can be gone through. A GET form that asks for the same page again,
-such as one whose next step comes from the query, loads that step with the preview kept.
+such as one whose next step comes from the query, loads that step with the preview kept. So does a
+link that asks for the same page again, such as a form's Back, offering "Follow the link"; a link
+that only changes the hash, or goes anywhere else, is not followed.
 
 ### Fields on other documents
 

@@ -251,6 +251,32 @@ describe("the page client", () => {
     expect(assign).toHaveBeenCalledTimes(1);
   });
 
+  it("follows a link asking for this page again, such as a form's Back, keeping the preview, but goes nowhere else", () => {
+    const { page, window } = open(`
+      <a id="back" href="/rate-request/"><span data-binbraco-dictionary="back">Back</span></a>
+      <a id="plain" href="/rate-request/?step=2">Step 2</a>
+      <a id="hash" href="#">Menu</a>
+      <a id="other" href="/elsewhere">Elsewhere</a>
+    `);
+    window.happyDOM.setURL("https://site.test/rate-request/?step=1&binbraco-preview=session");
+    const assign = vi.spyOn(window.location, "assign").mockImplementation(() => {});
+    const click = (element: Element) =>
+      element.dispatchEvent(new window.MouseEvent("click", { bubbles: true, cancelable: true }) as unknown as Event);
+
+    click(page.querySelector("#back span")!);
+    const items = [...page.querySelectorAll<HTMLElement>("[data-binbraco-menu] button")];
+    expect(items.map((item) => item.textContent)).toEqual(["Translation: back", "Follow the link: Back"]);
+    items[1].click();
+    expect(assign).toHaveBeenLastCalledWith("https://site.test/rate-request/?binbraco-preview=session");
+
+    click(page.querySelector("#plain")!);
+    expect(assign).toHaveBeenLastCalledWith("https://site.test/rate-request/?step=2&binbraco-preview=session");
+
+    click(page.querySelector("#hash")!);
+    click(page.querySelector("#other")!);
+    expect(assign).toHaveBeenCalledTimes(2);
+  });
+
   it("finds a picked image that appears after the page has loaded", async () => {
     const { page, deliver } = open("<main></main>");
     deliver({ type: "connected", state: EMPTY });
