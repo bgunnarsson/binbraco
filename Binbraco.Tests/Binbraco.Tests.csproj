@@ -22,6 +22,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Binbraco\Binbraco.csproj" />
+    <ProjectReference Include="..\Binbraco.DictionaryHelper\Binbraco.DictionaryHelper.csproj" />
   </ItemGroup>
 
 </Project>

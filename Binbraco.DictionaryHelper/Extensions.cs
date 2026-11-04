@@ -13,5 +13,11 @@ public static class Extensions
 {
     /// <inheritdoc cref="global::DictionaryHelper.Extensions.DictionaryValue"/>
     public static async Task<string> DictionaryValue(this UmbracoHelper helper, string key, string? defaultValue = null, string? parentKey = null, bool create = false) =>
-        DictionaryTag.Tag(key, await global::DictionaryHelper.Extensions.DictionaryValue(helper, key, defaultValue, parentKey, create));
+        DictionaryTag.Tag(OwnKey(key), await global::DictionaryHelper.Extensions.DictionaryValue(helper, key, defaultValue, parentKey, create));
+
+    /// <summary>
+    /// DictionaryHelper reads <c>General.genSearch</c> as the item <c>genSearch</c> under <c>General</c>,
+    /// and the Visual tab finds an item by its own key.
+    /// </summary>
+    public static string OwnKey(string key) => key[(key.LastIndexOf('.') + 1)..];
 }
