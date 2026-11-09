@@ -1,6 +1,6 @@
 {
   "name": "@bgunnarsson/binbraco-vue",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "description": "Binbraco's visual editor for a Vue frontend: the draft in preview, published content otherwise.",
   "type": "module",
   "files": [
