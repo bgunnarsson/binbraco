@@ -121,6 +121,7 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
   #history = new EditHistory<Array<DocumentValue>>();
   #restoring = false;
   #publishedUrl?: string | null;
+  #frameCulture?: string | null;
   #mediaUrls = new UmbMediaUrlRepository(this);
   #mediaPaths = new Map<string, string>();
   #richTextContext = new UmbTiptapRteContext(this);
@@ -456,6 +457,7 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
     this.#refreshAbort?.abort();
     const abort = (this.#refreshAbort = new AbortController());
     const culture = this.#variantId.culture;
+    const frame = !this._frameUrl || culture !== this.#frameCulture;
 
     try {
       const { data } = await postVisualEditorSessions({
@@ -465,17 +467,18 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
           culture,
           name: this.#name,
           values: this.#visibleValues().map(({ alias, value }) => ({ alias, value })),
-          frame: !this._frameUrl,
+          frame,
         },
       });
 
       this.#loadLinkedDrafts(documentKey, culture);
 
       // A Razor page is on this origin and a headless frontend on its own. A headless frame URL
-      // spends a ticket, so it is asked for only when the frame first loads.
+      // spends a ticket, so it is asked for only when the frame first loads, or when the culture
+      // changes: a headless page finds its language from its address, so it is framed again there.
       this.#frameOrigin = data.frontendOrigin ?? location.origin;
       this.#publishedUrl = data.publishedUrl;
-      if (!this._frameUrl) {
+      if (!this._frameUrl || (frame && data.frontendOrigin)) {
         this._frameUrl = data.url ?? undefined;
         this._message = undefined;
       } else if (data.url) {
@@ -487,6 +490,7 @@ export default class BinbracoVisualEditorWorkspaceViewElement extends UmbLitElem
         url.searchParams.delete(PREVIEW_PARAMETER);
         this.#render(url.href);
       }
+      this.#frameCulture = culture;
     } catch (error) {
       if (abort.signal.aborted) {
         return;
