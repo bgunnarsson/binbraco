@@ -44,6 +44,7 @@ Some of this is already in good shape:
 | Astro | `bbField`, `bbBlock` | Frame reload, scroll restored | `@bgunnarsson/binbraco-client` |
 | Vite + React | `bbField`, `bbBlock` | `useBinbracoRefresh(refetch)` | `@bgunnarsson/binbraco-react` |
 | Next.js | `bbField`, `bbBlock` | `router.refresh()` | `@bgunnarsson/binbraco-react/next` |
+| React Router | `bbField`, `bbBlock` | `<BinbracoRefresh />` revalidates the loaders | `@bgunnarsson/binbraco-react/react-router` |
 
 Idiomorph lives only in the Razor build of the page client, so npm consumers do not bundle it.
 

@@ -27,9 +27,20 @@ export type Preview<T> = {
   ready: Promise<void>;
 };
 
+/** A preview endpoint's refusal, with its status: 401 when a ticket is spent or a credential has lapsed. */
+export class PreviewError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+    this.name = "PreviewError";
+  }
+}
+
 async function ok(response: Response, what: string) {
   if (!response.ok) {
-    throw new Error(`${what} failed with ${response.status}`);
+    throw new PreviewError(`${what} failed with ${response.status}`, response.status);
   }
 
   return response.json();

@@ -7,6 +7,7 @@ export {
   fetchDraft,
   isPreview,
   PREVIEW_PARAMETER,
+  PreviewError,
   type ContentListener,
   type ContentQuery,
   type Preview,
