@@ -98,25 +98,14 @@ function orderIndex(pkg) {
   return i === -1 ? ORDER.length : i;
 }
 
-async function publish(publishAll) {
-  const allPackages = await getPackages();
-  if (allPackages.length === 0) {
-    throw new Error("No packages found under packages/");
-  }
+/** Whether the version in the package's manifest is already on the registry. */
+async function isPublished(target) {
+  const { version } = JSON.parse(await fs.readFile(target.manifestPath, "utf8"));
+  const { stdout } = await execa("npm", ["view", `${target.packageName}@${version}`, "version"], { cwd: repoRoot, reject: false });
+  return stdout.trim() === version;
+}
 
-  let targets = allPackages;
-  if (!publishAll) {
-    const pkg = ensureNotCanceled(
-      await select({
-        message: "Choose a package",
-        options: [{ value: "__all__", label: "All packages" }, ...allPackages.map((p) => ({ value: p.pkg, label: p.packageName }))],
-      }),
-    );
-    if (pkg !== "__all__") {
-      targets = allPackages.filter((p) => p.pkg === pkg);
-    }
-  }
-
+async function bumpAndPush(targets) {
   const versionType = ensureNotCanceled(
     await select({
       message: "Choose a version type",
@@ -155,6 +144,46 @@ async function publish(publishAll) {
     throw new Error(`Invalid branch name "${branch}". Allowed characters: letters, digits, "/", "_", ".", "-".`);
   }
   await execa("git", ["push", "-u", "origin", branch], { cwd: repoRoot, stdio: "inherit" });
+}
+
+/** Publishes the chosen packages, bumping their versions first or, without `bump`, retrying the versions already committed. */
+async function publish(publishAll, bump) {
+  const allPackages = await getPackages();
+  if (allPackages.length === 0) {
+    throw new Error("No packages found under packages/");
+  }
+
+  let targets = allPackages;
+  if (!publishAll) {
+    const pkg = ensureNotCanceled(
+      await select({
+        message: "Choose a package",
+        options: [{ value: "__all__", label: "All packages" }, ...allPackages.map((p) => ({ value: p.pkg, label: p.packageName }))],
+      }),
+    );
+    if (pkg !== "__all__") {
+      targets = allPackages.filter((p) => p.pkg === pkg);
+    }
+  }
+
+  if (bump) {
+    await bumpAndPush(targets);
+  } else {
+    // A retry after a run that failed partway skips what that run already published.
+    const unpublished = [];
+    for (const t of targets) {
+      if (await isPublished(t)) {
+        console.log(`${t.packageName} is already published at this version — skipping.`);
+      } else {
+        unpublished.push(t);
+      }
+    }
+    targets = unpublished;
+    if (targets.length === 0) {
+      console.log("Nothing to publish.");
+      return;
+    }
+  }
 
   const sortedTargets = [...targets].sort((a, b) => orderIndex(a.pkg) - orderIndex(b.pkg));
 
@@ -205,6 +234,7 @@ const intent = ensureNotCanceled(
     options: [
       { value: "publish", label: "Publish a package" },
       { value: "publish-all", label: "Publish all packages" },
+      { value: "publish-current", label: "Publish without bumping (retry a failed publish)" },
       { value: "housekeeping", label: "Housekeeping" },
     ],
   }),
@@ -214,7 +244,11 @@ switch (intent) {
   case "publish":
   case "publish-all":
     await ensureNpmAuth();
-    await publish(intent === "publish-all");
+    await publish(intent === "publish-all", true);
+    break;
+  case "publish-current":
+    await ensureNpmAuth();
+    await publish(false, false);
     break;
   case "housekeeping": {
     const removed = await removeNodeModules();
