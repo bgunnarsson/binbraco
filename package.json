@@ -7,6 +7,11 @@
     "start:astro": "node scripts/start.mjs astro",
     "start:next": "node scripts/start.mjs next",
     "start:react": "node scripts/start.mjs react",
-    "start:vue": "node scripts/start.mjs vue"
+    "start:vue": "node scripts/start.mjs vue",
+    "cli": "node scripts/cli.mjs"
+  },
+  "devDependencies": {
+    "@clack/prompts": "1.4.0",
+    "execa": "9.6.1"
   }
 }
