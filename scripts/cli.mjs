@@ -19,12 +19,11 @@ function ensureNotCanceled(value) {
   return value;
 }
 
-async function ensureNpmAuth() {
-  const { stdout } = await execa("npm", ["whoami"], { cwd: repoRoot, reject: false });
-  if (stdout.trim()) {
-    return;
-  }
-
+/**
+ * Logs in to npm before every publish. A saved token can pass `npm whoami` and still be refused the
+ * publish with a 404 (a granular token without write access to these packages), so the check is not enough.
+ */
+async function npmLogin() {
   // Interactive login (OTP/Enter) must be supported.
   await execa("npm", ["login"], { cwd: repoRoot, stdio: "inherit" });
 }
@@ -243,11 +242,11 @@ const intent = ensureNotCanceled(
 switch (intent) {
   case "publish":
   case "publish-all":
-    await ensureNpmAuth();
+    await npmLogin();
     await publish(intent === "publish-all", true);
     break;
   case "publish-current":
-    await ensureNpmAuth();
+    await npmLogin();
     await publish(false, false);
     break;
   case "housekeeping": {
