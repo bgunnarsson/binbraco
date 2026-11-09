@@ -1,6 +1,6 @@
 {
   "name": "@bgunnarsson/binbraco-react",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "Binbraco's visual editor for a React frontend: the draft in preview, published content otherwise.",
   "type": "module",
   "files": [
