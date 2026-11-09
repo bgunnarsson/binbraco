@@ -19,13 +19,15 @@ function ensureNotCanceled(value) {
   return value;
 }
 
-/**
- * Logs in to npm before every publish. A saved token can pass `npm whoami` and still be refused the
- * publish with a 404 (a granular token without write access to these packages), so the check is not enough.
- */
-async function npmLogin() {
+/** Logs in with pnpm, which keeps its own token apart from npm's `~/.npmrc` and publishes with that one. */
+async function ensurePnpmAuth() {
+  const { exitCode } = await execa("pnpm", ["whoami"], { cwd: repoRoot, reject: false });
+  if (exitCode === 0) {
+    return;
+  }
+
   // Interactive login (OTP/Enter) must be supported.
-  await execa("npm", ["login"], { cwd: repoRoot, stdio: "inherit" });
+  await execa("pnpm", ["login"], { cwd: repoRoot, stdio: "inherit" });
 }
 
 /** The publishable packages under packages/: named, not private, with a build script. */
@@ -242,11 +244,11 @@ const intent = ensureNotCanceled(
 switch (intent) {
   case "publish":
   case "publish-all":
-    await npmLogin();
+    await ensurePnpmAuth();
     await publish(intent === "publish-all", true);
     break;
   case "publish-current":
-    await npmLogin();
+    await ensurePnpmAuth();
     await publish(false, false);
     break;
   case "housekeeping": {
