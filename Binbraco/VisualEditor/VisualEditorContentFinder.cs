@@ -17,6 +17,7 @@ public sealed class VisualEditorContentFinder(
     IHttpContextAccessor httpContextAccessor,
     IUmbracoContextAccessor umbracoContextAccessor,
     IPublishedModelFactory publishedModelFactory,
+    IPublishedValueFallback publishedValueFallback,
     VisualEditorSessionStore sessionStore) : IContentFinder
 {
     public async Task<bool> TryFindContent(IPublishedRequestBuilder request)
@@ -62,7 +63,7 @@ public sealed class VisualEditorContentFinder(
             return Task.CompletedTask;
         });
         request.SetPublishedContent(
-            published ? content : new OverlayPublishedContent(content, session).CreateModel(publishedModelFactory));
+            published ? content : new OverlayPublishedContent(content, session, publishedValueFallback).CreateModel(publishedModelFactory));
         return true;
     }
 

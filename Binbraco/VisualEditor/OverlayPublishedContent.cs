@@ -10,8 +10,13 @@ internal sealed class OverlayPublishedContent : PublishedContentWrapped
     private readonly VisualEditorSession _session;
     private readonly Dictionary<string, IPublishedProperty> _properties;
 
-    public OverlayPublishedContent(IPublishedContent draft, VisualEditorSession session)
+    /// <param name="publishedValueFallback">Only Umbraco 17's <see cref="PublishedContentWrapped"/> takes it.</param>
+    public OverlayPublishedContent(IPublishedContent draft, VisualEditorSession session, IPublishedValueFallback publishedValueFallback)
+#if UMBRACO17
+        : base(draft, publishedValueFallback)
+#else
         : base(draft)
+#endif
     {
         _session = session;
         _properties = draft.Properties.ToDictionary(property => property.Alias, Overlay);

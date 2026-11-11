@@ -37,8 +37,9 @@
       Most other transitive dependencies don't have this problem because extension code doesn't use
       their types directly - only Microsoft.AspNetCore.OpenApi / Microsoft.OpenApi types are
       referenced in the composer.
+      Umbraco 17 builds its documents with Swashbuckle instead, so it has no reference here.
     -->
-    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Condition="'$(UmbracoMajor)' != '17'" />
   </ItemGroup>
 
 

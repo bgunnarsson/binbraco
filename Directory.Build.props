@@ -1,0 +1,11 @@
+<Project>
+  <PropertyGroup>
+    <!--
+      The Umbraco major every project builds against: 18 by default, 17 with -p:UmbracoMajor=17. The two
+      differ in their OpenAPI stack (Microsoft.AspNetCore.OpenApi on 18, Swashbuckle on 17) and in
+      Asp.Versioning's major, so one build cannot load in both; code that differs sits behind UMBRACO17.
+    -->
+    <UmbracoMajor Condition="'$(UmbracoMajor)' == ''">18</UmbracoMajor>
+    <DefineConstants Condition="'$(UmbracoMajor)' == '17'">$(DefineConstants);UMBRACO17</DefineConstants>
+  </PropertyGroup>
+</Project>

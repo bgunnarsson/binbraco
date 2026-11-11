@@ -28,6 +28,7 @@ namespace Binbraco.Controllers
         IPublishedContentCache contentCache,
         IApiContentResponseBuilder responseBuilder,
         IVariationContextAccessor variationContextAccessor,
+        IPublishedValueFallback publishedValueFallback,
         IOptionsMonitor<JsonOptions> jsonOptions) : ControllerBase
     {
         [AcceptVerbs("POST", "OPTIONS", Route = "exchange")]
@@ -56,11 +57,15 @@ namespace Binbraco.Controllers
             }
 
             HttpContext.Items[Constants.VisualEditorPreviewItem] = true;
+#if UMBRACO17
+            HttpContext.ApiVersioningFeature().RequestedApiVersion = new ApiVersion(2, 0);
+#else
             HttpContext.ApiVersioningFeature.RequestedApiVersion = new ApiVersion(2, 0);
+#endif
             variationContextAccessor.VariationContext = new VariationContext(session.Culture);
 
             IPublishedContent? draft = await contentCache.GetByIdAsync(session.DocumentKey, preview: true);
-            if (draft is null || responseBuilder.Build(new OverlayPublishedContent(draft, session)) is not { } response)
+            if (draft is null || responseBuilder.Build(new OverlayPublishedContent(draft, session, publishedValueFallback)) is not { } response)
             {
                 return NotFound();
             }
