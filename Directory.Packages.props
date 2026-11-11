@@ -11,15 +11,17 @@
     <!-- UmbracoMajor is set in Directory.Build.props, which is imported before this file. -->
     <UmbracoVersion Condition="'$(UmbracoMajor)' == '17'">17.8.1</UmbracoVersion>
     <UmbracoVersion Condition="'$(UmbracoVersion)' == ''">18.3.0</UmbracoVersion>
+    <!-- Capped below the next major, so a package built for one major is never restored against another. -->
+    <UmbracoVersionRange>[$(UmbracoVersion), $([MSBuild]::Add($(UmbracoMajor), 1)).0.0)</UmbracoVersionRange>
   </PropertyGroup>
   <ItemGroup>
-    <PackageVersion Include="Umbraco.Cms" Version="$(UmbracoVersion)" />
-    <PackageVersion Include="Umbraco.Cms.DevelopmentMode.Backoffice" Version="$(UmbracoVersion)" />
-    <PackageVersion Include="Umbraco.Cms.Api.Common" Version="$(UmbracoVersion)" />
-    <PackageVersion Include="Umbraco.Cms.Api.Delivery" Version="$(UmbracoVersion)" />
-    <PackageVersion Include="Umbraco.Cms.Api.Management" Version="$(UmbracoVersion)" />
-    <PackageVersion Include="Umbraco.Cms.Web.Common" Version="$(UmbracoVersion)" />
-    <PackageVersion Include="Umbraco.Cms.Web.Website" Version="$(UmbracoVersion)" />
+    <PackageVersion Include="Umbraco.Cms" Version="$(UmbracoVersionRange)" />
+    <PackageVersion Include="Umbraco.Cms.DevelopmentMode.Backoffice" Version="$(UmbracoVersionRange)" />
+    <PackageVersion Include="Umbraco.Cms.Api.Common" Version="$(UmbracoVersionRange)" />
+    <PackageVersion Include="Umbraco.Cms.Api.Delivery" Version="$(UmbracoVersionRange)" />
+    <PackageVersion Include="Umbraco.Cms.Api.Management" Version="$(UmbracoVersionRange)" />
+    <PackageVersion Include="Umbraco.Cms.Web.Common" Version="$(UmbracoVersionRange)" />
+    <PackageVersion Include="Umbraco.Cms.Web.Website" Version="$(UmbracoVersionRange)" />
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.12" />
     <PackageVersion Include="Microsoft.ICU.ICU4C.Runtime" Version="$(UmbracoAppLocalIcuVersion)" />
     <PackageVersion Include="Vettvangur.DictionaryHelper" Version="5.0.2" />
