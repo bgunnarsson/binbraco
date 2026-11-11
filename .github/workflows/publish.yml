@@ -38,8 +38,8 @@ jobs:
           pnpm test
           pnpm build
 
-      # One build per Umbraco major, whose major the package version takes: the tag v0.1.0-alpha.27
-      # publishes 17.1.0-alpha.27 for Umbraco 17 and 18.1.0-alpha.27 for Umbraco 18.
+      # One build per Umbraco major, whose major the package version takes: the tag v18.0.0 publishes
+      # 17.0.0 for Umbraco 17 and 18.0.0 for Umbraco 18.
       - name: Pack
         run: |
           for major in $UMBRACO_MAJORS; do
