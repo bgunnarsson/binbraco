@@ -462,6 +462,22 @@ describe("a Razor page", () => {
     expect(page.body.innerHTML).toBe('<div id="chart"><svg></svg></div><h1>Newer</h1>');
   });
 
+  it("morphs an edited element back to what the server renders, though the server rendered it as before", async () => {
+    const { page, rendered, renderAgain } = razorPage("<p>Short...</p>", [
+      "<html><body><p>Short...</p></body></html>",
+    ]);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const text = page.querySelector("p")!;
+    text.setAttribute("contenteditable", "true");
+    text.innerHTML = "<strong>Short</strong> and the rest";
+    await Promise.resolve();
+    text.removeAttribute("contenteditable");
+
+    renderAgain(1);
+    await rendered(1);
+    expect(page.body.innerHTML).toBe("<p>Short...</p>");
+  });
+
   it("morphs what the server renders differently, and keeps <noscript> content as text", async () => {
     const { page, rendered, renderAgain } = razorPage('<div id="list">Loading</div>', [
       '<html><body><div id="list">Loading</div></body></html>',

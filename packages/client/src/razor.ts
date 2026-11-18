@@ -44,8 +44,10 @@ function unchangedSince(last: Document, fresh: Document) {
  * text is being edited, because a morph takes focus from it. What the server rendered as it did last
  * time is left as it is, because a script may have built on it: a chart mounted in a placeholder, or a
  * list loaded into an empty one, would otherwise go back to the server's markup and stay that way.
+ * An edited element is not left: the editor showed the stored value, which the server may render
+ * differently, shortened to a summary for one.
  */
-async function morph(page: Document, url: string, signal: AbortSignal, last: Document | undefined) {
+async function morph(page: Document, url: string, signal: AbortSignal, last: Document | undefined, edited: Set<Node>) {
   const html = await fetchPage(url, signal);
   if (page.querySelector("[contenteditable]")) {
     return undefined;
@@ -59,7 +61,9 @@ async function morph(page: Document, url: string, signal: AbortSignal, last: Doc
   // The children, not the body: given a node, an innerHTML morph makes that node the only child.
   Idiomorph.morph(page.body, [...copy.childNodes], {
     morphStyle: "innerHTML",
-    callbacks: { beforeNodeMorphed: (_live: Node, next: Node) => !unchanged.has(originals.get(next)!) },
+    callbacks: {
+      beforeNodeMorphed: (live: Node, next: Node) => !unchanged.has(originals.get(next)!) || [...edited].some((element) => element.contains(live)),
+    },
   });
   page.title = html.title;
   page.dispatchEvent(new CustomEvent("binbraco:rendered"));
@@ -75,6 +79,10 @@ export function connectRazorPage(page: Document) {
   // What the server rendered for the page as loaded. Until it is known, a render morphs everything.
   let last: Document | undefined;
   let rendered = false;
+  // What has been edited in place since the last morph. The backoffice takes the attribute off when an edit ends.
+  const edited = new Set<Node>();
+  new MutationObserver((mutations) => mutations.forEach(({ target }) => edited.add(target)))
+    .observe(page.body, { subtree: true, attributeFilter: ["contenteditable"] });
   fetchPage(view.location.href, new AbortController().signal).then(
     (html) => {
       if (!rendered) {
@@ -89,9 +97,10 @@ export function connectRazorPage(page: Document) {
     capabilities: ["rich-text", "dictionary", "changes"],
     render: async (url, signal) => {
       rendered = true;
-      const html = await morph(page, url, signal, last);
+      const html = await morph(page, url, signal, last, edited);
       if (html) {
         last = html;
+        edited.clear();
       }
     },
   });
