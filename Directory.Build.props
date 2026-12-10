@@ -1,11 +1,15 @@
 <Project>
   <PropertyGroup>
     <!--
-      The Umbraco major every project builds against: 18 by default, 17 with -p:UmbracoMajor=17. The two
-      differ in their OpenAPI stack (Microsoft.AspNetCore.OpenApi on 18, Swashbuckle on 17) and in
+      The Umbraco major every project builds against: 18 by default, 17 or 19 with -p:UmbracoMajor=17/19.
+      17 and 18 differ in their OpenAPI stack (Microsoft.AspNetCore.OpenApi on 18, Swashbuckle on 17) and in
       Asp.Versioning's major, so one build cannot load in both; code that differs sits behind UMBRACO17.
+      Umbraco 19 runs on .NET 11, so its build targets net11.0, and its preview model sits behind UMBRACO19.
     -->
     <UmbracoMajor Condition="'$(UmbracoMajor)' == ''">18</UmbracoMajor>
+    <UmbracoTargetFramework>net10.0</UmbracoTargetFramework>
+    <UmbracoTargetFramework Condition="'$(UmbracoMajor)' == '19'">net11.0</UmbracoTargetFramework>
     <DefineConstants Condition="'$(UmbracoMajor)' == '17'">$(DefineConstants);UMBRACO17</DefineConstants>
+    <DefineConstants Condition="'$(UmbracoMajor)' == '19'">$(DefineConstants);UMBRACO19</DefineConstants>
   </PropertyGroup>
 </Project>

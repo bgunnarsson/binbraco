@@ -1,3 +1,4 @@
+#if !UMBRACO19
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
 using Umbraco.Cms.Core;
@@ -25,3 +26,4 @@ public sealed class VisualEditorDraftPreviewService(
 
     public Task<Attempt<ClaimsIdentity>> TryGetPreviewClaimsIdentityAsync() => inner.TryGetPreviewClaimsIdentityAsync();
 }
+#endif

@@ -10,6 +10,7 @@
     <UmbracoAppLocalIcuVersion Condition="'$(UmbracoAppLocalIcuVersion)' == ''">72.1.0.3</UmbracoAppLocalIcuVersion>
     <!-- UmbracoMajor is set in Directory.Build.props, which is imported before this file. -->
     <UmbracoVersion Condition="'$(UmbracoMajor)' == '17'">17.8.1</UmbracoVersion>
+    <UmbracoVersion Condition="'$(UmbracoMajor)' == '19'">19.0.0</UmbracoVersion>
     <UmbracoVersion Condition="'$(UmbracoVersion)' == ''">18.3.0</UmbracoVersion>
     <!-- Capped below the next major, so a package built for one major is never restored against another. -->
     <UmbracoVersionRange>[$(UmbracoVersion), $([MSBuild]::Add($(UmbracoMajor), 1)).0.0)</UmbracoVersionRange>
@@ -22,9 +23,12 @@
     <PackageVersion Include="Umbraco.Cms.Api.Management" Version="$(UmbracoVersionRange)" />
     <PackageVersion Include="Umbraco.Cms.Web.Common" Version="$(UmbracoVersionRange)" />
     <PackageVersion Include="Umbraco.Cms.Web.Website" Version="$(UmbracoVersionRange)" />
-    <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.12" />
+    <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.12" Condition="'$(UmbracoMajor)' != '19'" />
+    <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="11.0.1" Condition="'$(UmbracoMajor)' == '19'" />
     <PackageVersion Include="Microsoft.ICU.ICU4C.Runtime" Version="$(UmbracoAppLocalIcuVersion)" />
-    <PackageVersion Include="Vettvangur.DictionaryHelper" Version="5.0.2" />
+    <!-- 5.x caps Umbraco below 19; 6.0.0 is the first release built for it. -->
+    <PackageVersion Include="Vettvangur.DictionaryHelper" Version="5.0.2" Condition="'$(UmbracoMajor)' != '19'" />
+    <PackageVersion Include="Vettvangur.DictionaryHelper" Version="6.0.0" Condition="'$(UmbracoMajor)' == '19'" />
   </ItemGroup>
   <ItemGroup Label="Testing">
     <PackageVersion Include="xunit.v3" Version="4.0.0" />

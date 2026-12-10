@@ -7,6 +7,9 @@ using Umbraco.Cms.Core.DeliveryApi;
 using Umbraco.Cms.Core.DependencyInjection;
 using Umbraco.Cms.Core.Dictionary;
 using Umbraco.Cms.Core.Notifications;
+#if UMBRACO19
+using Umbraco.Cms.Core.Preview;
+#endif
 using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Web.Common.ApplicationBuilder;
 using Umbraco.Extensions;
@@ -35,8 +38,15 @@ public class VisualEditorComposer : IComposer
             new VisualEditorPreviewService(inner, provider.GetRequiredService<IHttpContextAccessor>()));
         Decorate<ICultureDictionaryFactory>(builder.Services, (provider, inner) =>
             new VisualEditorCultureDictionaryFactory(inner, provider.GetRequiredService<IHttpContextAccessor>()));
+#if UMBRACO19
+        Decorate<IPreviewSessionService>(builder.Services, (provider, inner) =>
+            new VisualEditorPreviewSession(inner, provider.GetRequiredService<IHttpContextAccessor>()));
+        Decorate<IPreviewAccessEvaluator>(builder.Services, (provider, inner) =>
+            new VisualEditorPreviewAccess(inner, provider.GetRequiredService<IHttpContextAccessor>()));
+#else
         Decorate<IPreviewService>(builder.Services, (provider, inner) =>
             new VisualEditorDraftPreviewService(inner, provider.GetRequiredService<IHttpContextAccessor>()));
+#endif
     }
 
     /// <summary>

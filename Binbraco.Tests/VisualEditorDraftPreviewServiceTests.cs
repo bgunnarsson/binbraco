@@ -1,3 +1,4 @@
+#if !UMBRACO19
 using Binbraco.VisualEditor;
 using Microsoft.AspNetCore.Http;
 using NSubstitute;
@@ -37,3 +38,4 @@ public sealed class VisualEditorDraftPreviewServiceTests
         Assert.True(_service.IsInPreview());
     }
 }
+#endif
