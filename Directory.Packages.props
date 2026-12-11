@@ -26,9 +26,8 @@
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.12" Condition="'$(UmbracoMajor)' != '19'" />
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="11.0.1" Condition="'$(UmbracoMajor)' == '19'" />
     <PackageVersion Include="Microsoft.ICU.ICU4C.Runtime" Version="$(UmbracoAppLocalIcuVersion)" />
-    <!-- 5.x caps Umbraco below 19; 6.0.0 is the first release built for it. -->
-    <PackageVersion Include="Vettvangur.DictionaryHelper" Version="5.0.2" Condition="'$(UmbracoMajor)' != '19'" />
-    <PackageVersion Include="Vettvangur.DictionaryHelper" Version="6.0.0" Condition="'$(UmbracoMajor)' == '19'" />
+    <!-- 6.2.0 is the first release with Value and Format on IDictionaryHelperService, for Umbraco 17 to 19. -->
+    <PackageVersion Include="Vettvangur.DictionaryHelper" Version="6.2.0" />
   </ItemGroup>
   <ItemGroup Label="Testing">
     <PackageVersion Include="xunit.v3" Version="4.0.0" />

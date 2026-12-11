@@ -11,7 +11,7 @@
     <Title>Binbraco for Vettvangur.DictionaryHelper</Title>
     <Version>0.1.0</Version>
     <Authors>B. Gunnarsson</Authors>
-    <Description>Vettvangur.DictionaryHelper's DictionaryValue, tagged in Binbraco's Visual tab so a click on its text opens the dictionary item</Description>
+    <Description>Vettvangur.DictionaryHelper's Value, Format and DictionaryValue, tagged in Binbraco's Visual tab so a click on its text opens the dictionary item</Description>
     <PackageTags>umbraco</PackageTags>
   </PropertyGroup>
 

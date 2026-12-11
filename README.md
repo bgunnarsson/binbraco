@@ -7,7 +7,7 @@ and **Changes** and **Page check** compare the draft with what is published.
 | Package | What it is |
 | --- | --- |
 | `Binbraco` | The backoffice extension, the preview endpoints and the Razor tag helpers |
-| `Binbraco.DictionaryHelper` | `Umbraco.DictionaryValue(...)` from `Vettvangur.DictionaryHelper`, tagged for the Visual tab |
+| `Binbraco.DictionaryHelper` | `Dictionary.Value(...)`, `Dictionary.Format(...)` and `Umbraco.DictionaryValue(...)` from `Vettvangur.DictionaryHelper`, tagged for the Visual tab |
 | `@bgunnarsson/binbraco-client`, `-react`, `-vue` | The page client for headless frontends |
 
 The package major follows Umbraco's: `17.x` for Umbraco 17, `18.x` for 18, `19.x` for 19 (.NET 11).
@@ -49,11 +49,13 @@ pass over the views, not a package install. The rest of this file says how.
 
    ```cshtml
    @using Binbraco.DictionaryHelper
+   @inject DictionaryHelper.IDictionaryHelperService Dictionary
    @addTagHelper *, Binbraco
    ```
 
    `@using Binbraco.DictionaryHelper` **replaces** `@using DictionaryHelper`. Importing both makes
-   every `DictionaryValue` call ambiguous.
+   every `Value`, `Format` and `DictionaryValue` call ambiguous, so the service is injected by its
+   full name.
 
 3. Nothing else is registered by hand. A composer adds the preview session, the decorators around
    Umbraco's preview and dictionary services, and the page client, which the Visual tab injects into
@@ -153,8 +155,8 @@ documents.
 
 ### Translated text
 
-With `Binbraco.DictionaryHelper` imported, `Umbraco.DictionaryValue(...)` is unchanged on the
-public site. In a Visual tab request it appends the item's own key to the value in invisible
+With `Binbraco.DictionaryHelper` imported, `Dictionary.Value(...)`, `Dictionary.Format(...)` and
+`Umbraco.DictionaryValue(...)` are unchanged on the public site. In a Visual tab request it appends the item's own key to the value in invisible
 characters, and the page client turns that into a marker. Umbraco's `GetDictionaryValue`,
 `GetDictionaryValueOrDefault` and anything else reading `ICultureDictionary` are tagged the same
 way. No view needs a dictionary marker, including labels handed through partials.
@@ -164,10 +166,11 @@ a comparison, a class name, a URL, a key, or a string handed to a script.
 
 ```cshtml
 @* Shown: tagged *@
-<span>@await Umbraco.DictionaryValue("Footer.fooPhone", "Phone")</span>
+<span>@await Dictionary.Value("Footer.fooPhone", [("is-IS", "Sími"), ("en-US", "Phone")], create: true)</span>
+<p>@await Dictionary.Format("Welcome", [("name", Model.Name)])</p>
 
 @* Data: untagged *@
-var mode = await DictionaryHelper.Extensions.DictionaryValue(Umbraco, "Search.mode", "grid");
+var mode = await DictionaryHelper.Extensions.Value(Dictionary, "Search.mode", "grid");
 ```
 
 For Umbraco's own dictionary, read the untagged value from `IDictionaryItemService`. Keys are
